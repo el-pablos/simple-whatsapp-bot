@@ -449,7 +449,9 @@ Yang dites (semua beneran jalan, bukan tempelan):
 | `.sticker` / `.toimg` / `.tomp3` | Stiker & konversi |
 | `.tiktok` / `.yt` | Unduh video publik; butuh `yt-dlp` di PATH PM2 atau `YTDLP_PATH` di `.env` |
 | `.ytmp3` / `.ytsearch` | Unduh audio atau cari video YouTube |
-| `.ig` / `.igstory` / `.fb` | Downloader sosmed (eksperimental) |
+| `.ig` | Foto/video dari embed publik postingan atau Reel Instagram; maksimal 10 item per command |
+| `.igstory` | Nonaktif; Story yang minta login tidak dapat diunduh oleh bot |
+| `.fb` | Downloader Facebook (eksperimental) |
 | `.waifu` / `.cat` / `.dog` / `.wallpaper` / `.wikimedia` / `.canva` | Gambar & utilitas |
 | `.performance` | Metrik bot *(admin)* |
 
@@ -472,7 +474,7 @@ Cek `pm2 logs ongbak-bot`. Kalau WhatsApp di HP mengonfirmasi sesi sudah logout,
 <details>
 <summary><b>Download TikTok/Instagram gagal</b></summary>
 
-Downloader pihak ketiga itu cat-and-mouse sama platform-nya. `.igstory` sengaja dimatikan karena API-nya udah mati. Fitur downloader ditandai **eksperimental** karena sifatnya emang gak stabil.
+`.ig` hanya membaca embed publik; post privat, dihapus, atau embed yang tidak tersedia tidak bisa diambil. Carousel dibatasi 10 item per command supaya bot tidak membanjiri chat. `.igstory` tetap nonaktif. Kalau `.yt` menampilkan pesan login, YouTube menolak unduhan tanpa login dari server; restart bot tidak mengubah batasan itu.
 </details>
 
 <details>

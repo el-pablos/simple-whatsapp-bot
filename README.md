@@ -6,7 +6,7 @@
 
 [![Node](https://img.shields.io/badge/node-%3E%3D20-3fb950?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Baileys](https://img.shields.io/badge/Baileys-6.7.24-58a6ff)](https://github.com/WhiskeySockets/Baileys)
-[![Tests](https://img.shields.io/badge/tests-39%20pass-3fb950)](tests)
+[![Tests](https://img.shields.io/badge/tests-40%20pass-3fb950)](tests)
 [![Commands](https://img.shields.io/badge/commands-61-8957e5)](#-semua-command-61)
 [![PM2](https://img.shields.io/badge/PM2-ready-f38020?logo=pm2&logoColor=white)](#-jalanin-di-produksi-dengan-pm2)
 [![License](https://img.shields.io/badge/license-MIT-8b949e)](#-kredit--lisensi)
@@ -363,7 +363,7 @@ Mau lihat kesehatan bot dari WhatsApp? Kirim `.performance` — bot lapor uptime
 
 ## 🧪 Testing
 
-**39 unit test** (12 bawaan + 27 pipeline tambahan), jalan pakai test runner bawaan Node — gak perlu install Jest:
+**40 unit test** (13 bawaan + 27 pipeline tambahan), jalan pakai test runner bawaan Node — gak perlu install Jest:
 
 ```bash
 npm test
@@ -371,7 +371,7 @@ npm test
 
 <div align="center">
 <img src="docs/ss/ss-test.png" alt="Unit test" width="620"/>
-<p><i>Hasil tes: 39/39 hijau, 0 gagal.</i></p>
+<p><i>Hasil tes: 40/40 hijau, 0 gagal.</i></p>
 </div>
 
 Yang dites (semua beneran jalan, bukan tempelan):
@@ -495,7 +495,7 @@ Cek `pm2 logs`. Kalau `Logged out`, itu bukan crash — itu sinyal harus scan QR
 | Modul inti `src/lib` | 13 file |
 | Command di `src/commands/main` | 61 |
 | File database JSON | 9 |
-| Unit test | 39 (semua pass) |
+| Unit test | 40 (semua pass) |
 | Dependensi runtime | 10 |
 | RAM idle (terukur) | ±120MB |
 | Bahasa | JavaScript (CommonJS) |
@@ -532,7 +532,7 @@ Kontribusi diterima. Caranya: fork → bikin branch (`feat/fitur-lu`) → pastik
 ```bash
 git fetch upstream
 git merge upstream/main --no-edit
-npm test   # pastikan masih 39/39
+npm test   # pastikan masih 40/40
 git push origin main
 ```
 

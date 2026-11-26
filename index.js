@@ -489,6 +489,18 @@ async function shutdown() {
   process.exit(0);
 }
 
+// Penjaga terakhir biar bot gak mati gara-gara satu promise gagal.
+// Node versi baru bakal nge-throw kalau ada rejection gak ke-handle, jadi ditangkap di sini.
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled rejection:', reason instanceof Error ? reason.stack || reason.message : reason);
+});
+
+process.on('uncaughtException', (error) => {
+  console.error('Uncaught exception:', error.stack || error.message);
+  // Keluar kode 1 biar pm2 restart dengan state bersih, gak lanjut pakai state rusak.
+  process.exit(1);
+});
+
 process.once('SIGINT', shutdown);
 process.once('SIGTERM', shutdown);
 

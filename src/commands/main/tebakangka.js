@@ -14,7 +14,7 @@ module.exports = {
       if (timers[id]) clearTimeout(timers[id]);
       timers[id] = setTimeout(() => {
         delete games[id];
-        sock.sendMessage(id, { text: '⏰ Waktu habis! Game tebak angka berakhir.' });
+        sock.sendMessage(id, { text: '⏰ Waktu habis! Game tebak angka berakhir.' }).catch(() => {});
       }, config.games.tebakangka.timeout);
       return sock.sendMessage(id, { text: `Game dimulai! Tebak angka antara 1-100. (${config.games.tebakangka.timeout / 1000} detik)` }, { quoted: msg });
     }

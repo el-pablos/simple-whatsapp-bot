@@ -30,6 +30,29 @@ test('detects owner using the bot account or OWNER_NUMBER', () => {
   assert.equal(permissions.isOwner(sock, { key: { participant: '628999@s.whatsapp.net' } }), false);
 });
 
+test('Baileys 6 phone aliases preserve owner permissions in group and direct chat', () => {
+  const sock = { user: { id: '628111:3@s.whatsapp.net' } };
+  const pn = '628111:4@s.whatsapp.net';
+  assert.equal(permissions.isOwner(sock, { key: { remoteJid: '1@g.us', participant: '999@lid', participantPn: pn } }), true);
+  assert.equal(permissions.isOwner(sock, { key: { remoteJid: '999@lid', senderPn: pn } }), true);
+  assert.equal(permissions.isOwner(sock, { key: { remoteJid: '628111@lid' } }), false);
+});
+
+test('group metadata can resolve owner and admin without trusting bare LID digits', async () => {
+  const sock = {
+    user: { id: '628111@s.whatsapp.net' },
+    groupMetadata: async () => ({ participants: [
+      { id: '900@lid', jid: '628111@s.whatsapp.net' },
+      { id: '901@lid', jid: '628222@s.whatsapp.net', admin: 'admin' },
+      { id: '902@lid', jid: '628333@s.whatsapp.net' }
+    ] })
+  };
+  const msg = participant => ({ key: { remoteJid: '1@g.us', participant } });
+  assert.equal(await permissions.isOwnerOrGroupAdmin(sock, msg('900@lid'), '1@g.us'), true);
+  assert.equal(await permissions.isGroupAdmin(sock, '1@g.us', '628222@s.whatsapp.net'), true);
+  assert.equal(await permissions.isOwnerOrGroupAdmin(sock, msg('902@lid'), '1@g.us'), false);
+});
+
 test('checks group and bot admin with normalized JIDs', async () => {
   const sock = {
     user: { id: '628111:3@s.whatsapp.net' },

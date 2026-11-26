@@ -503,7 +503,7 @@ Cek `pm2 logs`. Kalau `Logged out`, itu bukan crash — itu sinyal harus scan QR
 | Modul inti `src/lib` | 14 file |
 | Command di `src/commands/main` | 61 |
 | File database JSON | 9 |
-| Tes otomatis | 49 |
+| Tes otomatis | `npm test` |
 | Dependensi runtime | 10 |
 | RAM idle (terukur) | ±120MB |
 | Bahasa | JavaScript (CommonJS) |

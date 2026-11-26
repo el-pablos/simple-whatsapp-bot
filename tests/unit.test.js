@@ -77,6 +77,30 @@ test('checks group and bot admin with normalized JIDs', async () => {
   assert.equal(await permissions.isBotAdmin(sock, '1@g.us'), true);
 });
 
+test('health monitor accepts Baileys WebSocket wrapper state', async t => {
+  const health = require('../src/lib/connection-health');
+  const warn = t.mock.method(console, 'warn', () => {});
+  health.connectionOpened();
+  await health.performHealthCheck({ ws: { isOpen: true } });
+  assert.equal(warn.mock.callCount(), 0);
+  await health.performHealthCheck({ ws: { isOpen: false } });
+  assert.equal(warn.mock.callCount(), 1);
+});
+
+test('participant commands do not report success when WhatsApp rejects the action', async () => {
+  const id = '628111@s.whatsapp.net';
+  const key = { remoteJid: '1@g.us', participant: id };
+  const sock = {
+    user: { id },
+    groupMetadata: async () => ({ participants: [{ id, admin: 'admin' }] }),
+    groupParticipantsUpdate: async () => [{ status: '403' }],
+    sendMessage: async (_, body) => assert.match(body.text, /Could not .*403/)
+  };
+  for (const name of ['add', 'kick', 'promote', 'demote']) {
+    await require(`../src/commands/main/${name}`).execute(sock, { key }, ['6282220000']);
+  }
+});
+
 test('reads text from plain, caption, ephemeral and view-once messages', () => {
   assert.equal(getMessageText({ conversation: 'hello' }), 'hello');
   assert.equal(getMessageText({ imageMessage: { caption: 'photo' } }), 'photo');

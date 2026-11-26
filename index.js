@@ -474,11 +474,20 @@ async function startBot() {
       : await welcomeCmd.getGoodbye(id);
     if (!messageTemplate) return;
 
+    // Ambil nama grup sekali di awal biar @group nunjukin nama, bukan angka jid mentah.
+    let groupName = id.split('@')[0];
+    try {
+      const metadata = await sock.groupMetadata(id);
+      if (metadata?.subject) groupName = metadata.subject;
+    } catch {
+      // Kalau metadata gagal, fallback ke angka jid.
+    }
+
     for (const user of participants || []) {
       try {
         const text = messageTemplate
           .replace(/@user/g, mentionJid(user))
-          .replace(/@group/g, id.split('@')[0]);
+          .replace(/@group/g, groupName);
         await sock.sendMessage(id, { text, mentions: [user] });
       } catch (error) {
         console.error(`Error sending ${action} message to ${user}:`, error.message);

@@ -2,12 +2,12 @@
 
 # 🤖 OngBak-Bot
 
-**Bot WhatsApp multi-device buat kelola grup — welcome otomatis, game seru, hitung poin member, admin tools lengkap.**
+**Bot WhatsApp multi-device buat kelola grup — welcome otomatis, game seru, poin dan statistik pesan member, admin tools lengkap.**
 
 [![Node](https://img.shields.io/badge/node-%3E%3D20-3fb950?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Baileys](https://img.shields.io/badge/Baileys-6.7.24-58a6ff)](https://github.com/WhiskeySockets/Baileys)
 [![Tests](https://img.shields.io/badge/tests-node%20--test-3fb950)](tests)
-[![Commands](https://img.shields.io/badge/commands-61-8957e5)](#-semua-command-61)
+[![Commands](https://img.shields.io/badge/commands-62-8957e5)](#-semua-command-62)
 [![PM2](https://img.shields.io/badge/PM2-ready-f38020?logo=pm2&logoColor=white)](#-jalanin-di-produksi-dengan-pm2)
 [![License](https://img.shields.io/badge/license-MIT-8b949e)](#-kredit--lisensi)
 
@@ -27,7 +27,7 @@ Bot ini dirancang buat skenario **grup komunitas / grup hangout** yang biasanya 
 
 1. **Welcome & goodbye otomatis** — ada yang join atau keluar, bot nyapa pakai template yang bisa diatur sendiri per grup. Placeholder `@user` dan `@group` otomatis keganti (dan `@group` sekarang nampilin **nama grup asli**, bukan angka JID mentah).
 2. **Game buat ramein grup** — quiz, tebak angka, tebak kata, math challenge, suit, dan tictactoe dua pemain. Semua game nyambung ke sistem poin.
-3. **Baca aktivitas member** — setiap chat member kehitung sebagai poin pasif. `.points` buat lihat poin sendiri, `.points top` buat leaderboard grup. Jadi kelihatan siapa yang paling aktif dan siapa yang cuma jadi penonton setia.
+3. **Baca aktivitas member** — `.count` menghitung pesan member per grup, tanpa dicampur poin game. `.points` tetap jadi skor gabungan buat seru-seruan. Jadi kelihatan siapa yang paling rajin ngobrol dan siapa yang cuma nonton.
 
 Selain itu ada fitur admin (kick, promosi, warn, mute grup), auto-reply trigger yang bisa pakai media/sticker, downloader (TikTok, YouTube, Instagram), tools crypto (harga coin real-time dari CoinGecko), polling/voting, jadwal pesan harian, pengingat ulang tahun, dan broadcast ke semua grup.
 
@@ -35,7 +35,7 @@ Selain itu ada fitur admin (kick, promosi, warn, mute grup), auto-reply trigger 
 
 <div align="center">
 <img src="docs/ss/ss-menu.png" alt="Menu bot" width="620"/>
-<p><i>Menu asli yang dirender langsung dari kode — 61 command dalam 6 kategori.</i></p>
+<p><i>Arsip menu sebelum <code>.count</code> masuk; jalankan <code>.menu</code> buat daftar terbaru (62 command).</i></p>
 </div>
 
 ---
@@ -47,6 +47,7 @@ Selain itu ada fitur admin (kick, promosi, warn, mute grup), auto-reply trigger 
 - `@user` buat tag member baru, `@group` buat nama grup.
 - Setup lewat chat, gak perlu ngedit file: `.setwelcome Selamat datang @user di @group! 🎉`
 - `.welcome` buat lihat template yang aktif, `.setgoodbye` buat pesan perpisahan.
+- `.welcome reset` atau `.welcome goodbye reset` buat matiin template lagi, cuma nyentuh grup itu.
 
 ### 🎮 Game Interaktif
 
@@ -67,6 +68,12 @@ Tiap game punya timer sendiri (30–60 detik). Kalau gak ada yang jawab sampai w
 - `.points` → poin sendiri (atau tag temen: `.points @user`).
 - `.points top` → leaderboard 10 teratas grup, lengkap dengan mention.
 
+### 📈 Statistik Pesan Member
+- **Hitungan murni**: `.count` menghitung pesan member di grup aktif, gak dicampur poin game.
+- `.count` → jumlah pesan sendiri, atau tag/reply temen buat lihat punya dia.
+- `.count top 10` → peringkat pesan grup, isi angkanya 1 sampai 20.
+- Hitungan mulai dari versi ini jalan, chat lama sebelum fitur aktif gak ikut dihitung. Datanya di `message-counts.json` dan gak masuk Git.
+
 ### 🛡️ Admin Tools
 `.add`, `.kick`, `.promote`, `.demote`, `.mute`, `.unmute`, `.setsubject`, `.setdesc`, `.tagall`, `.link`, `.warn`/`.unwarn`, dan `.broadcast` (khusus owner). Semua command admin **dicek dua lapis**: yang ngetik harus admin/owner grup, DAN bot-nya sendiri harus admin kalau mau eksekusi aksi grup.
 
@@ -80,7 +87,7 @@ TikTok (tanpa watermark), YouTube MP3/video, Instagram, pencarian YouTube, stick
 
 ## 🏗️ Arsitektur Proyek
 
-Total **±6.700 baris JavaScript**, terbagi jadi dua folder: `src/lib` (fondasi) dan `src/commands/main` (61 command). Tanpa framework aneh, tanpa ORM, tanpa database eksternal — sengaja, biar ringan dan gampang dirawat.
+Total **±6.700 baris JavaScript**, terbagi jadi dua folder: `src/lib` (fondasi) dan `src/commands/main` (62 command). Tanpa framework aneh, tanpa ORM, tanpa database eksternal — sengaja, biar ringan dan gampang dirawat.
 
 ```mermaid
 flowchart TB
@@ -94,7 +101,7 @@ flowchart TB
         UPS["messages.upsert"]
         HM["handleMessage()<br/>filter · poin pasif<br/>trigger · parse command"]
         CL["CommandLoader<br/>lazy-load + hot-reload"]
-        CMDS["61 Command<br/>src/commands/main"]
+        CMDS["62 Command<br/>src/commands/main"]
 
         subgraph LIB["src/lib — Fondasi"]
             DB["database.js"]
@@ -396,7 +403,7 @@ Yang dites (semua beneran jalan, bukan tempelan):
 
 ---
 
-## 📚 Semua Command (61)
+## 📚 Semua Command (62)
 
 <div align="center">
 <img src="docs/ss/ss-help.png" alt="Metadata command" width="620"/>
@@ -422,7 +429,7 @@ Yang dites (semua beneran jalan, bukan tempelan):
 | `.tagall [pesan]` | Tag semua member |
 | `.link` | Ambil link undangan grup |
 | `.warn` / `.unwarn` | Kasih/hapus peringatan |
-| `.welcome` / `.setwelcome` / `.setgoodbye` | Atur pesan datang & perpisahan |
+| `.welcome` / `.setwelcome` / `.setgoodbye` | Atur pesan datang & perpisahan, termasuk reset |
 | `.schedule` | Pesan otomatis harian |
 | `.broadcast <pesan>` | Siar ke semua grup *(owner)* |
 
@@ -435,7 +442,8 @@ Yang dites (semua beneran jalan, bukan tempelan):
 | `.math` | Tantangan aritmatika |
 | `.suit` | Suit melawan bot |
 | `.tictactoe` | XO dua pemain |
-| `.points` / `.points top` | Poin & leaderboard |
+| `.points` / `.points top` | Poin gabungan chat & game |
+| `.count` / `.count top` | Jumlah pesan member (hitungan murni) |
 
 ### Lain-lain
 | Command | Fungsi |
@@ -502,9 +510,9 @@ Cek `pm2 logs`. Kalau `Logged out`, itu bukan crash — itu sinyal harus scan QR
 | Metrik | Nilai |
 |---|---|
 | Total baris JS (tanpa `node_modules`) | ±6.700 |
-| Modul inti `src/lib` | 14 file |
-| Command di `src/commands/main` | 61 |
-| File database JSON | 9 |
+| Modul inti `src/lib` | 15 file |
+| Command di `src/commands/main` | 62 |
+| File database JSON | 10 |
 | Tes otomatis | `npm test` |
 | Dependensi runtime | 10 |
 | RAM idle (terukur) | ±120MB |
@@ -517,7 +525,7 @@ Cek `pm2 logs`. Kalau `Logged out`, itu bukan crash — itu sinyal harus scan QR
 
 <div align="center">
 <img src="docs/ss/ss-tree.png" alt="Struktur src/" width="620"/>
-<p><i>Arsip struktur <code>src/</code> sebelum penambahan modul pairing.</i></p>
+<p><i>Arsip struktur <code>src/</code>, snapshot sebelum modul pairing dan pencatat aktivitas grup.</i></p>
 </div>
 
 ---

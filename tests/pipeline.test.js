@@ -291,7 +291,7 @@ test('index.js: harus ada guard unhandledRejection dan uncaughtException', () =>
   assert.ok(src.includes('process.exit(exitCode)'), 'shutdown harus bisa kirim exit code');
   assert.ok(src.includes('shutdown(0)'), 'logout harus exit 0 (pm2 stop)');
   assert.ok(src.includes('shutdown(1)'), 'reconnect gagal harus exit 1 (pm2 restart)');
-  assert.ok(src.includes('.catch(error =>') && src.includes('handleMessage(sock, message)'),
+  assert.ok(src.includes('.catch(error =>') && src.includes('handleMessage(sock, message, type)'),
     'pesan masuk harus diproses paralel dengan catch terpisah');
 });
 

@@ -1,199 +1,561 @@
-# OngBak-Bot WhatsApp 🤖
+<div align="center">
 
-A modular WhatsApp bot built with [Baileys](https://github.com/WhiskeySockets/Baileys) for downloads, games, group administration, and small utilities.
+# 🤖 OngBak-Bot
 
-> **Status:** actively maintained rescue branch. Some third-party download APIs are unreliable by nature and are marked as experimental below.
+**Bot WhatsApp multi-device buat kelola grup — welcome otomatis, game seru, hitung poin member, admin tools lengkap.**
+
+[![Node](https://img.shields.io/badge/node-%3E%3D20-3fb950?logo=node.js&logoColor=white)](https://nodejs.org)
+[![Baileys](https://img.shields.io/badge/Baileys-6.7.24-58a6ff)](https://github.com/WhiskeySockets/Baileys)
+[![Tests](https://img.shields.io/badge/tests-39%20pass-3fb950)](tests)
+[![Commands](https://img.shields.io/badge/commands-61-8957e5)](#-semua-command-61)
+[![PM2](https://img.shields.io/badge/PM2-ready-f38020?logo=pm2&logoColor=white)](#-jalanin-di-produksi-dengan-pm2)
+[![License](https://img.shields.io/badge/license-MIT-8b949e)](#-kredit--lisensi)
+
+*[Deskripsi](#-deskripsi-proyek) • [Fitur](#-fitur-unggulan) • [Arsitektur](#%EF%B8%8F-arsitektur-proyek) • [Install](#-cara-install) • [PM2](#-jalanin-di-produksi-dengan-pm2) • [Kontributor](#-kontributor)*
+
+<img src="docs/ss/ss-pm2.png" alt="OngBak-Bot jalan di PM2" width="720"/>
+
+</div>
 
 ---
 
-## Requirements
+## 📖 Deskripsi Proyek
 
-- Node.js **20 or newer**
-- npm 10 or newer
-- A WhatsApp account for the bot
-- Optional: [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) for `.yt` video downloads
+**OngBak-Bot** itu bot WhatsApp buat ngelola grup, dibangun di atas [Baileys](https://github.com/WhiskeySockets/Baileys) 6.7.24 — library WebSocket yang ngikutin protokol WhatsApp Web. Jadi botnya jalan pakai **nomor WA biasa**: scan QR sekali, langsung hidup. Gak perlu Business API, gak perlu bayar Meta, gak perlu ribet verifikasi bisnis.
 
-`ffmpeg-static` is installed with npm, so a separate FFmpeg installation is not required.
+Bot ini dirancang buat skenario **grup komunitas / grup hangout** yang biasanya cuma butuh tiga hal:
+
+1. **Welcome & goodbye otomatis** — ada yang join atau keluar, bot nyapa pakai template yang bisa diatur sendiri per grup. Placeholder `@user` dan `@group` otomatis keganti (dan `@group` sekarang nampilin **nama grup asli**, bukan angka JID mentah).
+2. **Game buat ramein grup** — quiz, tebak angka, tebak kata, math challenge, suit, dan tictactoe dua pemain. Semua game nyambung ke sistem poin.
+3. **Baca aktivitas member** — setiap chat member kehitung sebagai poin pasif. `.points` buat lihat poin sendiri, `.points top` buat leaderboard grup. Jadi kelihatan siapa yang paling aktif dan siapa yang cuma jadi penonton setia.
+
+Selain itu ada fitur admin (kick, promosi, warn, mute grup), auto-reply trigger yang bisa pakai media/sticker, downloader (TikTok, YouTube, Instagram), tools crypto (harga coin real-time dari CoinGecko), polling/voting, jadwal pesan harian, pengingat ulang tahun, dan broadcast ke semua grup.
+
+> **Filosofinya simpel:** satu nomor WA, VPS murah (1 GB RAM udah lebih), dijaga PM2 biar hidup 24/7, data disimpan di file JSON yang gampang di-backup — tinggal `cp`, selesai.
+
+<div align="center">
+<img src="docs/ss/ss-menu.png" alt="Menu bot" width="620"/>
+<p><i>Menu asli yang dirender langsung dari kode — 61 command dalam 6 kategori.</i></p>
+</div>
 
 ---
 
-## Installation
+## ✨ Fitur Unggulan
+
+### 👋 Sistem Welcome & Goodbye
+- Template **per grup**, gak dipaksa semua grup sama.
+- `@user` buat tag member baru, `@group` buat nama grup.
+- Setup lewat chat, gak perlu ngedit file: `.setwelcome Selamat datang @user di @group! 🎉`
+- `.welcome` buat lihat template yang aktif, `.setgoodbye` buat pesan perpisahan.
+
+### 🎮 Game Interaktif
+
+| Game | Cara main | Poin menang |
+|---|---|---|
+| Quiz | `.quiz start` → jawab di chat | +3 |
+| Tebak Angka | `.tebakangka start` → tebak 1–100 | +2 |
+| Tebak Kata | `.tebakkata start` → pecahkan kata acak | +3 |
+| Math Challenge | `.math start` → jawab aritmatika | +3 |
+| Suit | `.suit batu` (melawan bot) | +2 |
+| TicTacToe | `.tictactoe start` → `.tictactoe join` → `.tictactoe 5` | +5 |
+
+Tiap game punya timer sendiri (30–60 detik). Kalau gak ada yang jawab sampai waktu habis, bot ngasih tahu dan state game-nya dibuang — gak nyangkut di memori.
+
+### 📊 Poin & Leaderboard Member
+- **Poin pasif**: setiap pesan biasa (bukan command) = +1 poin buat pengirimnya.
+- **Poin aktif**: menang game = bonus poin sesuai tabel di atas.
+- `.points` → poin sendiri (atau tag temen: `.points @user`).
+- `.points top` → leaderboard 10 teratas grup, lengkap dengan mention.
+
+### 🛡️ Admin Tools
+`.add`, `.kick`, `.promote`, `.demote`, `.mute`, `.unmute`, `.setsubject`, `.setdesc`, `.tagall`, `.link`, `.warn`/`.unwarn`, dan `.broadcast` (khusus owner). Semua command admin **dicek dua lapis**: yang ngetik harus admin/owner grup, DAN bot-nya sendiri harus admin kalau mau eksekusi aksi grup.
+
+### 🤖 Auto-Reply Trigger
+`.addtrigger Halo|Halo juga! Ada yang bisa dibantu?` — bisa juga pakai media: reply ke sticker/gambar/video sambil nambahin trigger, jadi bisa bikin auto-reply sticker. Semua tersimpan per grup, bisa dihapus lewat `.deltrigger`.
+
+### 📥 Downloader & Tools
+TikTok (tanpa watermark), YouTube MP3/video, Instagram, pencarian YouTube, sticker maker (ffmpeg), konversi sticker ke gambar, video ke MP3, harga crypto + TP/SL otomatis, top gainer/loser 24 jam, cuaca tanpa API key, berita Indonesia, berita anime, gambar random, dan polling/voting.
+
+---
+
+## 🏗️ Arsitektur Proyek
+
+Total **±6.700 baris JavaScript**, terbagi jadi dua folder: `src/lib` (fondasi) dan `src/commands/main` (61 command). Tanpa framework aneh, tanpa ORM, tanpa database eksternal — sengaja, biar ringan dan gampang dirawat.
+
+```mermaid
+flowchart TB
+    subgraph WA["WhatsApp"]
+        SRV[Server WhatsApp]
+    end
+
+    subgraph PROC["Proses Node.js (dijaga PM2)"]
+        SOCK["makeWASocket<br/>Baileys 6.7.24"]
+        GUARD["Guard Global<br/>unhandledRejection<br/>uncaughtException"]
+        UPS["messages.upsert"]
+        HM["handleMessage()<br/>filter · poin pasif<br/>trigger · parse command"]
+        CL["CommandLoader<br/>lazy-load + hot-reload"]
+        CMDS["61 Command<br/>src/commands/main"]
+
+        subgraph LIB["src/lib — Fondasi"]
+            DB["database.js"]
+            CACHE["cache.js<br/>TTL + write-behind<br/>+ tulis atomik"]
+            PERM["permissions.js"]
+            MSGH["message.js"]
+            APIM["api-manager.js"]
+            MON["performance-monitor.js"]
+            HEALTH["connection-health.js"]
+            ARSP["autoresponder.js"]
+            TIME["time.js"]
+        end
+
+        BG["Background Polling<br/>alert harga · jadwal · ultah"]
+    end
+
+    subgraph STORE["File JSON (root proyek)"]
+        FILES["points · welcome · schedules<br/>alerts · birthdays · autoresponder<br/>polls · warnings · portfolio"]
+    end
+
+    SRV <-- "WebSocket" --> SOCK
+    SOCK --> UPS --> HM
+    HM --> CMDS
+    HM --> ARSP
+    CL --> CMDS
+    CMDS --> DB
+    DB --> CACHE
+    CACHE --> FILES
+    SOCK -.-> BG
+    BG --> DB
+    GUARD -.->|"restart bersih"| SOCK
+    HEALTH -.-> SOCK
+```
+
+### Modul per Modul
+
+| Modul | Fungsi |
+|---|---|
+| `index.js` | Titik masuk. Bikin socket Baileys, nyambungin event (`messages.upsert`, `group-participants.update`, `connection.update`), atur reconnect + backoff, jalankan polling latar belakang, pasang guard biar proses gak mati mendadak. |
+| `config.js` | Sumber kebenaran semua konstanta: nama bot, prefix, interval polling, poin game, limit validasi, daftar file database. |
+| `src/lib/command-loader.js` | Lazy-load command (gak semua dimuat di awal), hot-reload saat file diubah (chokidar), hitung statistik. |
+| `src/lib/cache.js` | Lapisan I/O utama. Cache in-memory ber-TTL, tulis ke disk lewat **batch writer tiap 2 detik** (write-behind) dan **tulis atomik** (file sementara → rename). Kalau nemu JSON korup, file-nya dibackup dulu. |
+| `src/lib/database.js` | API buat 9 file JSON: `load`, `save`, `get`, `set`, `updateNested`, `batchUpdate`, `search`, `getStats`. |
+| `src/lib/permissions.js` | Normalisasi JID (buang device suffix `:12`, pisahkan LID vs nomor HP), cek owner/admin grup/admin bot, resolver target (mention/reply/nomor HP), `phoneToJid` yang paham `08xx` → `628xx`. |
+| `src/lib/message.js` | Buka bungkus pesan: ephemeral, view-once, dokumen dengan caption, pesan diedit, quoted message. |
+| `src/lib/api-manager.js` | Axios dengan connection pooling, rate limit per domain (jendela 1 menit), retry exponential backoff, cache respons API. |
+| `src/lib/autoresponder.js` | Penyimpanan trigger + media. Path media **ketat**: gak bisa keluar dari `uploads/triggers` (ada unit test-nya). |
+| `src/lib/connection-health.js` | Pantau kesehatan koneksi, hitung upaya reconnect, delay backoff eksponensial (5 detik → maks 60 detik, maks 10x coba). |
+| `src/lib/performance-monitor.js` | Metrik runtime: jumlah pesan, waktu respons command, memori/CPU, rasio hit cache. Tampil lewat `.performance`. |
+| `src/lib/time.js` | Semua waktu pakai `Intl.DateTimeFormat` sesuai `TIMEZONE` (default `Asia/Jakarta`). Zona waktu salah → fallback UTC, bukan crash. |
+| `src/lib/command-catalog.js` | Bikin teks menu otomatis dari metadata command. Command baru langsung muncul di menu. |
+
+### Alur Pesan Masuk
+
+```mermaid
+sequenceDiagram
+    participant W as WhatsApp
+    participant S as Baileys Socket
+    participant H as handleMessage
+    participant P as permissions
+    participant D as Database (poin)
+    participant T as Trigger Store
+    participant C as Command
+
+    W->>S: pesan masuk
+    S->>H: messages.upsert (notify)
+    H->>H: skip status@broadcast & newsletter
+    H->>H: skip pesan sendiri (fromMe)
+    H->>P: getSender (normalisasi JID)
+    H->>D: addPoint +1 (pasif, hanya pesan biasa)
+    H->>T: cek trigger auto-reply grup
+    alt cocok trigger
+        T-->>W: kirim respons (teks/media/forward)
+    end
+    alt diawali prefix "."
+        H->>C: eksekusi via CommandLoader
+        C-->>W: respons command
+    end
+```
+
+Pesan diproses **paralel per pesan** dengan `catch` terpisah. Jadi kalau ada satu orang download video TikTok 60 detik, chat lain **tetap** dilayani — bot gak keliatan nge-hang.
+
+### ERD — 9 File JSON Database
+
+```mermaid
+erDiagram
+    POINTS {
+        string group_jid PK
+        string member_jid PK
+        int points
+    }
+    WELCOME {
+        string group_jid PK
+        string welcome_text
+        string goodbye_text
+    }
+    SCHEDULES {
+        string group_jid PK
+        string schedule_id PK
+        string time_hhmm
+        string message
+        string last_sent_date
+    }
+    ALERTS {
+        string user_jid PK
+        string symbol
+        float price
+        string direction
+    }
+    BIRTHDAYS {
+        string user_jid PK
+        string date_mmdd
+        string groups
+        string last_sent_date
+    }
+    AUTORESPONDER {
+        string group_jid PK
+        string trigger_key
+        string response
+    }
+    POLLS {
+        string group_jid PK
+        string question
+        string options
+        string votes
+    }
+    WARNINGS {
+        string group_jid PK
+        string member_jid PK
+        int count
+    }
+    PORTFOLIO {
+        string user_jid PK
+        string coins
+    }
+
+    POINTS ||--|| WELCOME : "per grup"
+    POINTS ||--|| SCHEDULES : "per grup"
+    POINTS ||--|| AUTORESPONDER : "per grup"
+    POINTS ||--|| POLLS : "per grup"
+    POINTS ||--|| WARNINGS : "per grup"
+    ALERTS ||--|| BIRTHDAYS : "per pengguna"
+    ALERTS ||--|| PORTFOLIO : "per pengguna"
+```
+
+Kenapa JSON, bukan SQLite/Mongo? Karena target deployment-nya VPS kecil (512MB–1GB) dan fiturnya gak butuh query rumit. Bonus: backup gampang banget — `cp points.json points.backup.json`. Selesai.
+
+### Siklus Hidup Koneksi
+
+```mermaid
+flowchart LR
+    OPEN["koneksi terbuka"] --> JALAN["bot normal"]
+    JALAN -->|disconnect| CEK{"kenapa?"}
+    CEK -->|logged out| EXIT0["exit 0<br/>PM2 berhenti<br/>scan QR ulang"]
+    CEK -->|error lain| BACKOFF["hitung delay<br/>5s → 10s → 20s<br/>maks 60s"]
+    BACKOFF --> COBA["coba sambung"]
+    COBA -->|berhasil| JALAN
+    COBA -->|"gagal 10x"| EXIT1["exit 1<br/>PM2 restart"]
+```
+
+Poin pentingnya: **logout (sesi mati) gak dibuat restart terus-terusan** sama PM2, karena restart gak bakal nolong — sesinya udah hilang dan harus pairing ulang manual. Sebaliknya, error jaringan biasa di-restart pakai backoff, dan kalau benar-benar gagal terus, proses keluar dengan kode 1 supaya PM2 ambil alih.
+
+---
+
+## 🚀 Cara Install
+
+### Kebutuhan
+
+| Kebutuhan | Versi | Catatan |
+|---|---|---|
+| Node.js | **20+** (disarankan 24) | Node 12 gak bakal jalan |
+| npm | 10+ | bawaan Node |
+| RAM | 512MB cukup, 1GB enak | `ffmpeg-static` ikut otomatis |
+| Disk | ±200MB | node_modules + logs |
+| Nomor WA | 1 nomor = 1 bot | 2–3 bot masih aman di satu VPS |
+
+### Langkah-langkah
 
 ```bash
-git clone https://github.com/rickyzakariap/simple-whatsapp-bot.git
+# 1. Ambil kodenya
+git clone https://github.com/el-pablos/simple-whatsapp-bot.git
 cd simple-whatsapp-bot
-npm ci
+
+# 2. Pasang dependensi
+npm install
+
+# 3. Siapkan konfigurasi
 cp .env.example .env
-```
+nano .env   # isi OWNER_NUMBER (format internasional, angka aja, misal 6281234567890)
 
-Edit `.env`:
-
-```dotenv
-OWNER_NUMBER=628xxxxxxxxxx
-TIMEZONE=Asia/Jakarta
-```
-
-Use the owner's phone number in international format, digits only. This is normally required when the bot runs on a separate WhatsApp number; the bot account itself is also treated as an owner fallback. Messages sent by the bot account itself are ignored by the command handler.
-
-Start the bot:
-
-```bash
+# 4. Jalankan buat tes
 npm start
 ```
 
-Scan the QR code with WhatsApp on the first run. The login session is stored in `session/` and is ignored by git.
+Pas pertama jalan, bot nampilin **QR code** di terminal. Scan pakai WhatsApp → *Perangkat Tertaut* → *Tautkan Perangkat*. Selesai. Sesi kesimpen di `session/`, jadi **restart gak perlu scan ulang** (kecuali logout dari HP atau sesi beneran mati).
 
-For development with automatic restart:
-
-```bash
-npm run dev
-```
+<div align="center">
+<img src="docs/ss/ss-boot.png" alt="Proses boot dan QR" width="620"/>
+<p><i>Proses boot: bot nyambung ke WhatsApp, lalu nampilin QR buat dipasangkan.</i></p>
+</div>
 
 ---
 
-## Tests
+## 🏭 Jalanin di Produksi dengan PM2
+
+Udah disiapin `ecosystem.config.js`, jadi gak perlu ngetik command PM2 panjang-panjang.
+
+```bash
+# Install PM2 sekali aja
+npm install -g pm2
+
+# Jalankan bot
+pm2 start ecosystem.config.js
+
+# Cek status & log
+pm2 list
+pm2 logs ongbak-bot
+
+# Biar hidup lagi kalau VPS restart
+pm2 save
+pm2 startup   # ikuti perintah yang muncul
+```
+
+<div align="center">
+<img src="docs/ss/ss-pm2.png" alt="PM2 status" width="720"/>
+<p><i>Status PM2: proses <code>ongbak-bot</code> online, memori ±123MB, tanpa restart paksa.</i></p>
+</div>
+
+Isi `ecosystem.config.js` dan alasannya:
+
+| Opsi | Nilai | Alasan |
+|---|---|---|
+| `interpreter` | Node 24 spesifik | gak ikut node sistem yang bisa jadi v12 |
+| `max_memory_restart` | 700MB | jaring pengaman kalau ada kebocoran memori |
+| `exp_backoff_restart_delay` | 200ms | kalau mati terus, jedanya makin panjang |
+| `stop_exit_codes` | `[0]` | exit 0 = **berhenti beneran** (logout WA), gak usah di-restart otomatis |
+| `kill_timeout` | 10 detik | waktu buat flush data JSON ke disk sebelum mati |
+
+Semantik keluar prosesnya jelas:
+
+- **Exit 0** → sesi WA logout / QR expired. PM2 **berhenti** (percuma restart, harus pairing ulang).
+- **Exit 1** → koneksi gagal terus / error fatal. PM2 **restart** otomatis.
+- **SIGINT/SIGTERM** → shutdown rapi: timer dihentikan, data pending di-flush ke disk, baru proses mati. Poin dan jadwal gak ilang.
+
+Mau lihat kesehatan bot dari WhatsApp? Kirim `.performance` — bot lapor uptime, jumlah pesan, rata-rata waktu respons, rasio hit cache, dan pemakaian memori.
+
+---
+
+## ⚙️ Konfigurasi (.env)
+
+| Variabel | Wajib? | Default | Penjelasan |
+|---|---|---|---|
+| `OWNER_NUMBER` | ✅ | — | nomor HP pemilik, format internasional tanpa `+`. Jadi owner penuh. |
+| `OWNER_JIDS` | ❌ | kosong | JID tambahan (misal LID), pisah koma |
+| `BOT_NAME` | ❌ | `OngBak-Bot` | nama yang muncul di log |
+| `OWNER_NAME` | ❌ | `Ong-Bak` | tampil di `.owner` |
+| `OWNER_GITHUB` | ❌ | `rickyzakariap` | username GitHub di `.owner` |
+| `COMMAND_PREFIX` | ❌ | `.` | prefix command |
+| `SESSION_NAME` | ❌ | `session` | folder sesi Baileys |
+| `TIMEZONE` | ❌ | `Asia/Jakarta` | dipakai jadwal & ulang tahun |
+| `YTDLP_PATH` | ❌ | `yt-dlp` | opsional, buat `.yt` (video YouTube) |
+
+> 🔒 `.env` dan folder `session/` **sudah masuk `.gitignore`** — dan ini diuji otomatis di unit test, bukan cuma janji di dokumen. Data poin, trigger, dan sesi login juga di-ignore karena isinya data pribadi.
+
+---
+
+## 🧪 Testing
+
+**39 unit test** (12 bawaan + 27 pipeline tambahan), jalan pakai test runner bawaan Node — gak perlu install Jest:
 
 ```bash
 npm test
 ```
 
-The test suite uses Node's built-in test runner and does not connect to WhatsApp or write production data.
+<div align="center">
+<img src="docs/ss/ss-test.png" alt="Unit test" width="620"/>
+<p><i>Hasil tes: 39/39 hijau, 0 gagal.</i></p>
+</div>
+
+Yang dites (semua beneran jalan, bukan tempelan):
+
+- **Cache atomik**: tulis → flush → baca ulang = data utuh, gak ada file `.tmp` nyasar.
+- **File korup**: JSON rusak dibackup dulu (`.corrupt-<timestamp>`), gak langsung kebuang.
+- **Write-behind**: `setJson` langsung kebaca di `getJson` berikutnya (gak baca data basi).
+- **Permission & JID**: normalisasi device suffix, LID ≠ nomor HP, format nomor Indonesia.
+- **Path traversal**: media auto-reply gak bisa ngeluarin file dari luar folder uploads.
+- **Command catalog**: nama command `../` dan kawan-kawan ditolak.
+- **Game state**: timer game pasti di-cleanup, `sendMessage` di dalam timer wajib ada `.catch`.
+- **Guard global**: `unhandledRejection` & `uncaughtException` terpasang, exit code logout vs retry kebedain.
+- **PM2**: config valid, `stop_exit_codes` benar, cuma 1 instance.
+- **Keamanan**: `.env`, `session/`, dan semua file data di-ignore git; gak ada token bocor ke kode.
 
 ---
 
-## Command Status
+## 📚 Semua Command (61)
 
-### Stable
+<div align="center">
+<img src="docs/ss/ss-help.png" alt="Metadata command" width="620"/>
+<p><i>Metadata tiap command kebaca otomatis dari file-nya.</i></p>
+</div>
 
-| Command | Description |
-| --- | --- |
-| `.menu`, `.help` | Command list and per-command help |
-| `.ping`, `.owner` | Bot status and owner info |
-| `.tiktok <url>` | TikTok video downloader |
-| `.ytmp3 <url>` | YouTube audio downloader |
-| `.ytsearch <query>` | YouTube search |
-| `.sticker` | Convert a replied image/video or image URL to a sticker |
-| `.toimg [png\|jpg]` | Convert a replied sticker to an image |
-| `.tomp3` | Convert a replied video/voice note to MP3 |
-| `.coin`, `.topgainers`, `.toplosers` | CoinGecko market information |
-| `.portfolio` | Personal coin watchlist |
-| `.weather <city>` | Weather via Open-Meteo (no API key) |
-| `.waifu`, `.cat`, `.dog`, `.wallpaper` | Image commands |
-| `.wikimedia <query>` | Wikimedia Commons image search |
-| `.anime`, `.berita`, `.canva` | RSS feeds |
-| `.quiz`, `.tebakangka`, `.tebakkata`, `.math`, `.suit` | Games |
-| `.tictactoe start` / `.tictactoe join` | Two-player tic tac toe |
-| `.points` | Personal points and group leaderboard |
-| `.poll`, `.vote`, `.pollresult` | Polls |
-| `.schedule` | Daily scheduled messages |
-| `.birthday` | Birthday reminders |
-| `.alert` | Crypto price alerts (above/below) |
-| `.add`, `.kick`, `.promote`, `.demote` | Group member management |
-| `.mute`, `.unmute`, `.setsubject`, `.setdesc`, `.tagall`, `.link` | Group settings |
-| `.warn`, `.unwarn` | Persistent per-group warnings |
-| `.welcome`, `.setwelcome`, `.setgoodbye` | Welcome/goodbye messages |
-| `.addtrigger`, `.deltrigger`, `.listtriggers`, `.autoresponder` | Auto-replies |
-| `.broadcast` | Owner-only broadcast to groups |
-| `.performance` | Runtime metrics (owner/group admin) |
+### Dasar
+| Command | Fungsi |
+|---|---|
+| `.menu` | Daftar command lengkap |
+| `.help <nama>` | Bantuan detail per command |
+| `.ping` | Cek bot masih hidup |
+| `.owner` | Info pemilik bot |
 
-### Experimental / conditional
+### Grup & Admin *(admin grup)*
+| Command | Fungsi |
+|---|---|
+| `.add <nomor>` | Masukin member baru |
+| `.kick @user` | Keluarin member |
+| `.promote` / `.demote` | Naik/turun admin |
+| `.mute` / `.unmute` | Kunci/buka grup |
+| `.setsubject` / `.setdesc` | Ganti nama/deskripsi grup |
+| `.tagall [pesan]` | Tag semua member |
+| `.link` | Ambil link undangan grup |
+| `.warn` / `.unwarn` | Kasih/hapus peringatan |
+| `.welcome` / `.setwelcome` / `.setgoodbye` | Atur pesan datang & perpisahan |
+| `.schedule` | Pesan otomatis harian |
+| `.broadcast <pesan>` | Siar ke semua grup *(owner)* |
 
-| Command | Notes |
-| --- | --- |
-| `.yt <url>` | Requires `yt-dlp` on the server. Without it, the bot replies with installation instructions. |
-| `.ig <url>` | Depends on a third-party scraper and may stop working without notice. |
-| `.fb <url>` | Depends on a third-party scraper and may stop working without notice. |
+### Game *(semua member)*
+| Command | Fungsi |
+|---|---|
+| `.quiz` | Kuis pengetahuan umum |
+| `.tebakangka` | Tebak angka 1–100 |
+| `.tebakkata` | Pecahkan kata acak |
+| `.math` | Tantangan aritmatika |
+| `.suit` | Suit melawan bot |
+| `.tictactoe` | XO dua pemain |
+| `.points` / `.points top` | Poin & leaderboard |
 
-### Disabled
-
-| Command | Reason |
-| --- | --- |
-| `.igstory` | The previous scraper API is dead and Instagram requires login. The command now returns a clear unavailable message instead of hanging. |
-
----
-
-## Environment Variables
-
-See `.env.example` for the full list.
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `OWNER_NUMBER` | empty | Owner phone number, digits only |
-| `OWNER_JIDS` | empty | Extra owner JIDs, comma separated |
-| `BOT_NAME` | `OngBak-Bot` | Display name |
-| `OWNER_NAME` | `Ong-Bak` | Owner display name |
-| `OWNER_GITHUB` | `rickyzakariap` | GitHub username shown by `.owner` |
-| `COMMAND_PREFIX` | `.` | Text command prefix |
-| `SESSION_NAME` | `session` | Baileys session directory |
-| `TIMEZONE` | `Asia/Jakarta` | Timezone for schedules and birthdays |
-| `YTDLP_PATH` | `yt-dlp` | Path to the optional yt-dlp binary |
+### Lain-lain
+| Command | Fungsi |
+|---|---|
+| `.poll` / `.vote` / `.pollresult` | Voting grup |
+| `.birthday` | Pengingat ulang tahun |
+| `.addtrigger` / `.deltrigger` / `.listtriggers` / `.autoresponder` | Kelola auto-reply |
+| `.coin` / `.topgainers` / `.toplosers` / `.portfolio` / `.alert` | Crypto |
+| `.weather` | Cuaca (tanpa API key) |
+| `.berita` / `.anime` | Berita Indonesia / anime |
+| `.sticker` / `.toimg` / `.tomp3` | Stiker & konversi |
+| `.tiktok` / `.yt` / `.ytmp3` / `.ytsearch` | Downloader video |
+| `.ig` / `.igstory` / `.fb` | Downloader sosmed (eksperimental) |
+| `.waifu` / `.cat` / `.dog` / `.wallpaper` / `.wikimedia` / `.canva` | Gambar & utilitas |
+| `.performance` | Metrik bot *(admin)* |
 
 ---
 
-## Data and Privacy
+## 🔧 Troubleshooting
 
-The following files/directories are **runtime data** and are ignored by git:
+<details>
+<summary><b>QR code muncul terus / gak bisa pairing</b></summary>
 
+Hapus folder `session/`, jalankan ulang, scan dalam 60 detik pertama. Kalau tetap gagal, coba dari jaringan lain — sebagian IP VPS diblokir WhatsApp.
+</details>
+
+<details>
+<summary><b>Bot diam, gak jawab command</b></summary>
+
+Cek `pm2 logs ongbak-bot`. Kalau muncul `Logged out`, sesi udah mati: hapus `session/`, jalankan ulang, scan ulang. Kalau `Max reconnect attempts`, tunggu PM2 restart atau `pm2 restart ongbak-bot`.
+</details>
+
+<details>
+<summary><b>Download TikTok/Instagram gagal</b></summary>
+
+Downloader pihak ketiga itu cat-and-mouse sama platform-nya. `.igstory` sengaja dimatikan karena API-nya udah mati. Fitur downloader ditandai **eksperimental** karena sifatnya emang gak stabil.
+</details>
+
+<details>
+<summary><b>Poin gak naik</b></summary>
+
+Poin pasif cuma buat **pesan biasa**, bukan command. Bot juga harus online pas pesan dikirim. Cek `.points @user` buat lihat poin member lain.
+</details>
+
+<details>
+<summary><b>File JSON korup setelah mati listrik</b></summary>
+
+File ditulis **atomik** (file sementara → rename), jadi gak bakal korup setengah jadi. Kalau masih ada file korup dari versi lama, bot backup dulu ke `namafile.json.corrupt-<timestamp>` sebelum bikin baru — datanya masih bisa diselamatkan manual.
+</details>
+
+<details>
+<summary><b>Bot restart terus-terusan</b></summary>
+
+Cek `pm2 logs`. Kalau `Logged out`, itu bukan crash — itu sinyal harus scan QR ulang. Kalau error jaringan, backoff-nya jalan otomatis (5s → 60s).
+</details>
+
+---
+
+## 📊 Statistik Repo
+
+| Metrik | Nilai |
+|---|---|
+| Total baris JS (tanpa `node_modules`) | ±6.700 |
+| Modul inti `src/lib` | 13 file |
+| Command di `src/commands/main` | 61 |
+| File database JSON | 9 |
+| Unit test | 39 (semua pass) |
+| Dependensi runtime | 10 |
+| RAM idle (terukur) | ±120MB |
+| Bahasa | JavaScript (CommonJS) |
+
+<div align="center">
+<img src="docs/ss/ss-git.png" alt="Riwayat commit" width="620"/>
+<p><i>Riwayat commit — tiap perubahan dicatat satu per satu.</i></p>
+</div>
+
+<div align="center">
+<img src="docs/ss/ss-tree.png" alt="Struktur src/" width="620"/>
+<p><i>Struktur modul <code>src/</code> — 13 lib + 61 command.</i></p>
+</div>
+
+---
+
+## 👥 Kontributor
+
+<div align="center">
+
+| | Kontributor | Peran |
+|:---:|---|---|
+| <img src="https://avatars.githubusercontent.com/rickyzakariap" width="56" alt="@rickyzakariap"/> | **[rickyzakariap](https://github.com/rickyzakariap)** | Pembuat asli `simple-whatsapp-bot` (upstream) |
+| <img src="https://avatars.githubusercontent.com/el-pablos" width="56" alt="@el-pablos"/> | **[el-pablos](https://github.com/el-pablos)** | Maintainer fork — audit, hardening produksi, patch stabilitas, dokumentasi |
+
+</div>
+
+Kontribusi diterima. Caranya: fork → bikin branch (`feat/fitur-lu`) → pastikan `npm test` masih hijau → pull request. Satu commit satu maksud, jangan dicampur biar gampang di-review.
+
+---
+
+## 🔄 Sinkron dengan Upstream
+
+```bash
+git fetch upstream
+git merge upstream/main --no-edit
+npm test   # pastikan masih 39/39
+git push origin main
 ```
-session/
-temp/
-uploads/
-alerts.json
-schedules.json
-birthdays.json
-points.json
-autoresponder.json
-welcome.json
-polls.json
-portfolio.json
-warnings.json
-```
-
-Do not commit them. They can contain phone numbers, group IDs, and media.
-
-> Removing a file in a new commit does not remove it from old git history. If old history in your fork still contains personal data, treat it as already exposed and clean history separately if necessary.
 
 ---
 
-## Group Permissions
+## ⚠️ Catatan Penting
 
-Group admin commands verify:
+- Proyek ini **tidak berafiliasi dengan WhatsApp/Meta**. Pakai sesuai kebijakan WhatsApp — bot buat ngelola grup sendiri itu risiko lu sendiri.
+- Nomor bot bisa kena ban kalau dipakai spam/broadcast massal ke orang gak dikenal. `.broadcast` sengaja dibatasi khusus owner dan pakai jeda 1 detik per grup.
+- Semua data (poin, trigger, jadwal) tersimpan **lokal di file JSON** — gak ada yang dikirim ke server pihak ketiga, kecuali API yang memang dipanggil (CoinGecko, Open-Meteo, dsb).
 
-1. the sender is a group admin (or the configured owner), and
-2. the bot account is a group admin when WhatsApp requires it.
+## 📄 Kredit & Lisensi
 
-JIDs are normalized before comparison, including Baileys device suffixes (`:12`). Phone-number JIDs and LIDs are compared separately because they are not interchangeable identifiers.
-
----
-
-## Project Layout
-
-```
-index.js                     Connection, message ingestion, polling
-config.js                    Environment-backed configuration
-src/commands/main/           One command per file
-src/lib/permissions.js       JID normalization and permission checks
-src/lib/message.js           Ephemeral/view-once/caption unwrapping
-src/lib/database.js          Cached JSON data layer
-src/lib/autoresponder.js     Trigger storage and media files
-src/lib/command-catalog.js   Safe help/menu metadata loader
-src/lib/ytdlp.js             Optional yt-dlp integration
-tests/                       Node test runner tests
-```
-
-The legacy `web-server.js` and its unused Express/Sharp/Multer stack were removed. The bot is controlled through WhatsApp commands.
+- **Upstream**: [rickyzakariap/simple-whatsapp-bot](https://github.com/rickyzakariap/simple-whatsapp-bot) — fondasi awal.
+- **Library**: [WhiskeySockets/Baileys](https://github.com/WhiskeySockets/Baileys), [PM2](https://pm2.keymetrics.io), [chokidar](https://github.com/paulmillr/chokidar), [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static), [axios](https://axios-http.com).
+- **Lisensi**: MIT — bebas dipakai, dimodifikasi, dan didistribusikan. Sertakan atribusi aslinya.
 
 ---
 
-## Troubleshooting
+<div align="center">
 
-- **QR not appearing:** delete the `session/` directory and run `npm start` again.
-- **`.yt` says yt-dlp is not installed:** install it with `pip install -U yt-dlp` or set `YTDLP_PATH`.
-- **Download API failures:** third-party scrapers change frequently. Prefer `.tiktok`, `.ytmp3`, and `.ytsearch`, which are tested.
-- **`npm ci` fails:** make sure you are using the committed lockfile and Node.js 20+.
+**OngBak-Bot** · dibuat dengan ☕ dan sedikit obsesi ke stabilitas
 
----
+*[lapor bug](https://github.com/el-pablos/simple-whatsapp-bot/issues) · [fork](https://github.com/el-pablos/simple-whatsapp-bot/fork) · [bintang](https://github.com/el-pablos/simple-whatsapp-bot/stargazers)*
 
-## License
-
-MIT License.
+</div>

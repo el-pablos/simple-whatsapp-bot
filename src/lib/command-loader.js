@@ -63,6 +63,9 @@ class CommandLoader {
         if (file.endsWith('.js')) {
           const filePath = path.join(this.commandsDir, file);
           const commandName = path.basename(file, '.js');
+          // utils.js itu helper bareng, bukan command yang bisa dipanggil user.
+          // Sengaja dilewati supaya `.utils` gak muncul sebagai command palsu.
+          if (commandName === 'utils') continue;
           
           this.commandFiles.set(commandName, {
             filePath,
@@ -202,6 +205,7 @@ class CommandLoader {
     this.watcher.on('add', async (filePath) => {
       if (filePath.endsWith('.js')) {
         const commandName = path.basename(filePath, '.js');
+        if (commandName === 'utils') return;
 
         if (!this.commandFiles.has(commandName)) {
           try {

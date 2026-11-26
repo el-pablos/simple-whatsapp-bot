@@ -298,6 +298,16 @@ test('index.js: harus ada guard unhandledRejection dan uncaughtException', () =>
 // ============================================================
 // Test ecosystem PM2
 // ============================================================
+test('command loader: utils.js bukan command yang bisa dipanggil user', async () => {
+  const path = require('path');
+  const CommandLoader = require('../src/lib/command-loader');
+  const loader = new CommandLoader(path.join(__dirname, '../src/commands/main'));
+  await loader.initialize();
+  assert.strictEqual(loader.hasCommand('utils'), false, 'utils adalah helper, bukan command');
+  assert.ok(loader.hasCommand('quiz'), 'command asli tetap harus ke-detect');
+  loader.shutdown();
+});
+
 test('ecosystem.config.js: PM2 config valid dan aman', () => {
   const cfg = require('../ecosystem.config.js');
   const app = cfg.apps[0];

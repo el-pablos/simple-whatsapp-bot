@@ -1,10 +1,6 @@
 const database = require('../../lib/database');
 const config = require('../../../config');
-const { isGroup, getSender, isGroupAdmin, isOwner } = require('../../lib/permissions');
-
-async function canManage(sock, msg, chatId) {
-  return isGroup(chatId) && (isOwner(sock, msg) || await isGroupAdmin(sock, chatId, getSender(msg)));
-}
+const { isGroup, isOwnerOrGroupAdmin } = require('../../lib/permissions');
 
 async function setWelcome(chatId, message) {
   const db = await database.load('welcome');
@@ -33,7 +29,7 @@ async function getGoodbye(chatId) {
 module.exports = {
   name: 'welcome',
   description: 'Show or set welcome/goodbye messages (group admin only)',
-  usage: '.welcome | .welcome goodbye | .setwelcome <message> | .setgoodbye <message>',
+  usage: '.welcome [goodbye] [reset] | .setwelcome <message> | .setgoodbye <message>',
   getWelcome,
   getGoodbye,
   setWelcome,
@@ -46,10 +42,18 @@ module.exports = {
       }
 
       const cmd = args[0]?.toLowerCase();
+      const resetWelcome = cmd === 'reset' && args.length === 1;
+      const resetGoodbye = cmd === 'goodbye' && args[1]?.toLowerCase() === 'reset' && args.length === 2;
       const isSetCommand = ['setwelcome', 'setgoodbye'].includes(cmd);
-      if (isSetCommand) {
-        if (!(await canManage(sock, msg, chatId))) {
+      if (isSetCommand || resetWelcome || resetGoodbye) {
+        if (!(await isOwnerOrGroupAdmin(sock, msg, chatId))) {
           return sock.sendMessage(chatId, { text: 'Only admins can use this command.' }, { quoted: msg });
+        }
+
+        if (resetWelcome || resetGoodbye) {
+          if (resetWelcome) await setWelcome(chatId, null);
+          else await setGoodbye(chatId, null);
+          return sock.sendMessage(chatId, { text: `${resetWelcome ? 'Welcome' : 'Goodbye'} dinonaktifkan di grup ini.` }, { quoted: msg });
         }
 
         const message = args.slice(1).join(' ').trim();

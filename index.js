@@ -423,13 +423,16 @@ async function startBot() {
       const loggedOut = statusCode === DisconnectReason.loggedOut;
       if (loggedOut) {
         console.log(chalk.red('Logged out. Not reconnecting.'));
-        await shutdown();
+        // Keluar kode 0 = pm2 berhenti (stop_exit_codes), karena sesi udah mati
+        // dan harus pairing ulang manual. Kalau di-restart, dia bakal logout terus.
+        await shutdown(0);
         return;
       }
 
       if (!connectionHealth.shouldReconnect()) {
         console.log(chalk.red('Max reconnect attempts reached.'));
-        await shutdown();
+        // Keluar kode 1 = pm2 restart proses, biar dicoba lagi dari state bersih.
+        await shutdown(1);
         return;
       }
 
@@ -499,7 +502,7 @@ async function startBot() {
   return sock;
 }
 
-async function shutdown() {
+async function shutdown(exitCode = 0) {
   if (shuttingDown) return;
   shuttingDown = true;
 
@@ -518,7 +521,7 @@ async function shutdown() {
   apiManager.shutdown();
 
   console.log(chalk.blue('Shutdown complete'));
-  process.exit(0);
+  process.exit(exitCode);
 }
 
 // Penjaga terakhir biar bot gak mati gara-gara satu promise gagal.

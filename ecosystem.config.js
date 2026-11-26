@@ -18,6 +18,9 @@ module.exports = {
       max_memory_restart: '700M',
       kill_timeout: 10000,
       wait_ready: false,
+      // Kode 0 dari aplikasi = berhenti normal (misal logout WA, harus pairing ulang),
+      // jangan di-restart terus-menerus.
+      stop_exit_codes: [0],
       env: {
         NODE_ENV: 'production',
         TZ: 'Asia/Jakarta'

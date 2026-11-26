@@ -26,6 +26,7 @@ module.exports = {
     schedules: 'schedules.json',
     birthdays: 'birthdays.json',
     points: 'points.json',
+    messageCounts: 'message-counts.json',
     autoresponder: 'autoresponder.json',
     welcome: 'welcome.json',
     polls: 'polls.json',

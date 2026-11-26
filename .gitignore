@@ -39,6 +39,8 @@ alerts.json
 schedules.json
 birthdays.json
 points.json
+message-counts.json
+*.json.corrupt-*
 autoresponder.json
 welcome.json
 polls.json

@@ -24,6 +24,7 @@ const connectionHealth = require('./src/lib/connection-health');
 const { getMessageText } = require('./src/lib/message');
 const { getSender, mentionJid } = require('./src/lib/permissions');
 const { getDateParts } = require('./src/lib/time');
+const groupActivity = require('./src/lib/group-activity');
 const { hasLinkedSession, pairingOptions, createPairingHandler } = require('./src/lib/pairing');
 
 ffmpeg.setFfmpegPath(ffmpegPath);
@@ -330,7 +331,7 @@ async function sendTriggerResponse(sock, msg, response) {
   return sock.sendMessage(jid, { text: response }, { quoted: msg });
 }
 
-async function handleMessage(sock, msg) {
+async function handleMessage(sock, msg, type) {
   if (!msg?.message || msg.key?.fromMe) return;
 
   const jid = msg.key?.remoteJid;
@@ -345,6 +346,12 @@ async function handleMessage(sock, msg) {
     const body = getMessageText(msg.message);
     const sender = getSender(msg) || jid;
     const isCommand = body.startsWith(config.commandPrefix);
+
+    if (!isCommand && jid.endsWith('@g.us')) {
+      await groupActivity.record(msg, type).catch(error => {
+        console.error('Gagal mencatat aktivitas grup:', error.code || error.name);
+      });
+    }
 
     // Passive points are only awarded for normal chat messages, not commands.
     if (!isCommand) {
@@ -548,7 +555,7 @@ async function startBot() {
     // Diproses paralel per pesan. Kalau serial, satu command download yang lama
     // bakal nahan semua pesan lain (bot keliatan "nge-hang" di grup rame).
     for (const message of messages || []) {
-      handleMessage(sock, message).catch(error => {
+      handleMessage(sock, message, type).catch(error => {
         console.error('Error processing message:', error?.message || error);
         performanceMonitor.recordError(error, 'message_processing');
       });

@@ -60,6 +60,7 @@ async function pollBackground(sock) {
       });
 
       let changed = false;
+      const fired = [];
       for (const { user, alert } of alertsToCheck) {
         const coin = priceMap.get(String(alert.symbol).toLowerCase());
         if (!coin) continue;
@@ -73,15 +74,24 @@ async function pollBackground(sock) {
           await sock.sendMessage(user, {
             text: `🚨 ${coin.name} (${String(coin.symbol).toUpperCase()}) is $${current} (${alert.direction || 'above'} alert: $${target})`
           });
-          db[user] = (db[user] || []).filter(item => item !== alert);
-          if (db[user].length === 0) delete db[user];
+          fired.push({ user, alert });
           changed = true;
         } catch (error) {
           console.error(`Error sending price alert to ${user}:`, error.message);
         }
       }
 
-      if (changed) database.save('alerts', db);
+      if (changed) {
+        // Muat ulang sebelum ngesave, takut user nambah alert baru pas kita lagi kirim pesan.
+        // Kalau pakai db lama, alert yang baru ditambahkan bakal ketimpa.
+        const fresh = await database.load('alerts');
+        for (const { user, alert } of fired) {
+          fresh[user] = (fresh[user] || []).filter(item =>
+            !(item.symbol === alert.symbol && item.price === alert.price && item.direction === alert.direction));
+          if (fresh[user].length === 0) delete fresh[user];
+        }
+        database.save('alerts', fresh);
+      }
     } catch (error) {
       console.error('Error in price alerts polling:', error.message);
     } finally {
@@ -94,22 +104,30 @@ async function pollBackground(sock) {
     try {
       const db = await database.load('schedules');
       const now = getDateParts(new Date(), config.timezone);
-      let changed = false;
+      const sentIds = [];
 
       for (const jid of Object.keys(db)) {
         for (const schedule of db[jid] || []) {
           if (schedule.time !== now.hhmm || schedule.lastSent === now.date) continue;
           try {
             await sock.sendMessage(jid, { text: `[Scheduled] ${schedule.message}` });
-            schedule.lastSent = now.date;
-            changed = true;
+            sentIds.push({ jid, id: schedule.id });
           } catch (error) {
             console.error(`Error sending scheduled message to ${jid}:`, error.message);
           }
         }
       }
 
-      if (changed) database.save('schedules', db);
+      if (sentIds.length) {
+        // Muat ulang biar jadwal yang baru ditambahkan user pas kita kirim gak ketimpa.
+        const fresh = await database.load('schedules');
+        for (const { jid, id } of sentIds) {
+          const list = fresh[jid] || [];
+          const item = id ? list.find(schedule => schedule.id === id) : null;
+          if (item) item.lastSent = now.date;
+        }
+        database.save('schedules', fresh);
+      }
     } catch (error) {
       console.error('Error in scheduled messages polling:', error.message);
     }
@@ -125,7 +143,7 @@ async function pollBackground(sock) {
     try {
       const db = await database.load('birthdays');
       const now = getDateParts(new Date(), config.timezone);
-      let changed = false;
+      const deliveredUsers = [];
 
       for (const [rawUser, rawEntry] of Object.entries(db)) {
         const user = rawUser;
@@ -161,13 +179,22 @@ async function pollBackground(sock) {
           }
         }
 
-        if (delivered) {
-          db[rawUser] = { ...entry, groups, lastSent: now.date };
-          changed = true;
-        }
+        if (delivered) deliveredUsers.push(rawUser);
       }
 
-      if (changed) database.save('birthdays', db);
+      if (deliveredUsers.length) {
+        // Muat ulang biar data ulang tahun yang diedit user pas kita kirim gak ketimpa.
+        const fresh = await database.load('birthdays');
+        for (const rawUser of deliveredUsers) {
+          const current = fresh[rawUser];
+          if (current && typeof current === 'object') {
+            current.lastSent = now.date;
+          } else if (typeof current === 'string') {
+            fresh[rawUser] = { date: current, groups: [], lastSent: now.date };
+          }
+        }
+        database.save('birthdays', fresh);
+      }
     } catch (error) {
       console.error('Error in birthday reminders polling:', error.message);
     }

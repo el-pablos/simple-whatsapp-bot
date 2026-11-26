@@ -36,7 +36,10 @@ class CacheManager {
   async getJson(filePath, defaultValue = {}) {
     const absolutePath = path.resolve(filePath);
     const cacheKey = `json:${absolutePath}`;
-    
+    // Disk can lag behind an invalidated cache while a write is still queued.
+    const pending = this.writeQueue.get(absolutePath);
+    if (pending) return pending.data;
+
     // Check cache first
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expires > Date.now()) {

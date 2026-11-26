@@ -18,6 +18,15 @@ test('normalizes device suffixes without merging LID and phone JIDs', () => {
   assert.equal(permissions.sameJid('123456@lid', '123456@s.whatsapp.net'), false);
 });
 
+test('TikTok downloader only accepts HTTPS links to TikTok posts', () => {
+  const { isValidTikTokUrl } = require('../src/lib/ytdlp');
+  assert.equal(isValidTikTokUrl('https://vt.tiktok.com/AbCd123/'), true);
+  assert.equal(isValidTikTokUrl('https://www.tiktok.com/@demo/video/1234567'), true);
+  for (const url of ['http://vt.tiktok.com/AbCd123/', 'https://tiktok.com.example.com/AbCd123/', 'https://www.tiktok.com/@demo', 'https://user@vt.tiktok.com/AbCd123/', 'https://vt.tiktok.com:8443/AbCd123/']) {
+    assert.equal(isValidTikTokUrl(url), false);
+  }
+});
+
 test('converts phone numbers and mentions to JIDs', () => {
   assert.equal(permissions.phoneToJid('08123-4567-890'), '6281234567890@s.whatsapp.net');
   assert.equal(permissions.phoneToJid('@628123456789'), '628123456789@s.whatsapp.net');

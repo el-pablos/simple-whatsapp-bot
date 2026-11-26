@@ -40,9 +40,7 @@ module.exports = {
         : formatError('Download failed', error.message);
       await sock.sendMessage(chatId, { text: message }, { quoted: msg });
     } finally {
-      if (downloaded?.path) {
-        await fs.promises.rm(downloaded.path, { force: true }).catch(() => {});
-      }
+      if (downloaded) await downloaded.cleanup().catch(() => {});
     }
   }
 };

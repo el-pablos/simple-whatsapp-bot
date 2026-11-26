@@ -447,7 +447,8 @@ Yang dites (semua beneran jalan, bukan tempelan):
 | `.weather` | Cuaca (tanpa API key) |
 | `.berita` / `.anime` | Berita Indonesia / anime |
 | `.sticker` / `.toimg` / `.tomp3` | Stiker & konversi |
-| `.tiktok` / `.yt` / `.ytmp3` / `.ytsearch` | Downloader video |
+| `.tiktok` / `.yt` | Unduh video publik; butuh `yt-dlp` di PATH PM2 atau `YTDLP_PATH` di `.env` |
+| `.ytmp3` / `.ytsearch` | Unduh audio atau cari video YouTube |
 | `.ig` / `.igstory` / `.fb` | Downloader sosmed (eksperimental) |
 | `.waifu` / `.cat` / `.dog` / `.wallpaper` / `.wikimedia` / `.canva` | Gambar & utilitas |
 | `.performance` | Metrik bot *(admin)* |

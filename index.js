@@ -24,6 +24,7 @@ const connectionHealth = require('./src/lib/connection-health');
 const { getMessageText } = require('./src/lib/message');
 const { getSender, mentionJid } = require('./src/lib/permissions');
 const { getDateParts } = require('./src/lib/time');
+const { hasLinkedSession, pairingOptions, createPairingHandler } = require('./src/lib/pairing');
 
 ffmpeg.setFfmpegPath(ffmpegPath);
 
@@ -392,6 +393,19 @@ async function handleMessage(sock, msg) {
 
 async function startBot() {
   const { state, saveCreds } = await useMultiFileAuthState(config.sessionName);
+  let options;
+  try {
+    options = pairingOptions({
+      creds: state.creds,
+      mode: process.env.PAIRING_MODE,
+      phone: process.env.PAIRING_PHONE,
+      isTTY: process.stdout.isTTY
+    });
+  } catch (error) {
+    console.error(error.message);
+    await shutdown(0);
+    return;
+  }
 
   let version;
   try {
@@ -401,17 +415,40 @@ async function startBot() {
   }
 
   const sock = makeWASocket({
-    version,
+    ...(version ? { version } : {}),
     auth: state,
     browser: [config.botName, 'Chrome', '120.0.0.0'],
     syncFullHistory: false,
     markOnlineOnConnect: false
   });
 
-  sock.ev.on('creds.update', saveCreds);
+  // Requesting a code sets a provisional `me.id` before the phone accepts it.
+  // Save only linked credentials; omit the temporary code from persisted data.
+  let savingCreds = Promise.resolve();
+  sock.ev.on('creds.update', () => {
+    if (!hasLinkedSession(state.creds)) return;
+    delete state.creds.pairingCode;
+    savingCreds = saveCreds().catch(error => console.error('Gagal simpan sesi:', error.code || 'unknown'));
+  });
 
-  sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
-    if (qr) qrcode.generate(qr, { small: true });
+  const handlePairing = createPairingHandler({
+    options,
+    requestCode: phone => sock.requestPairingCode(phone),
+    showCode: code => {
+      console.log(`Kode pairing: ${code.slice(0, 4)}-${code.slice(4)}`);
+      console.log('WhatsApp di HP > Perangkat tertaut > Tautkan perangkat > Tautkan dengan nomor telepon.');
+      console.log('Masukkan kode di WhatsApp, bukan di chat.');
+    },
+    showQr: qr => qrcode.generate(qr, { small: true })
+  });
+
+  sock.ev.on('connection.update', async update => {
+    const { connection, lastDisconnect } = update;
+    const pairing = handlePairing(update).catch(error => {
+      console.error(`Pairing gagal (${error.output?.statusCode || 'unknown'}). Jalankan npm start lagi atau pilih PAIRING_MODE=qr.`);
+      return shutdown(0);
+    });
+    if (!connection) return pairing;
 
     if (connection === 'close') {
       const reason = lastDisconnect?.error?.message || 'unknown';
@@ -420,6 +457,13 @@ async function startBot() {
       connectionHealth.stopMonitoring();
 
       const statusCode = lastDisconnect?.error?.output?.statusCode;
+      if (options && !hasLinkedSession(state.creds)) {
+        console.error(`Sesi belum tertaut (disconnect ${statusCode || 'unknown'}). Jalankan npm start lagi untuk kode atau QR baru.`);
+        await shutdown(0);
+        return;
+      }
+      await savingCreds; // Baileys may close with 515 immediately after successful pairing.
+      if (shuttingDown) return;
       const loggedOut = statusCode === DisconnectReason.loggedOut;
       if (loggedOut) {
         console.log(chalk.red('Logged out. Not reconnecting.'));
@@ -447,6 +491,8 @@ async function startBot() {
     }
 
     if (connection === 'open') {
+      await savingCreds;
+      if (shuttingDown) return;
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
         reconnectTimer = null;
@@ -545,8 +591,8 @@ process.on('uncaughtException', (error) => {
   process.exit(1);
 });
 
-process.once('SIGINT', shutdown);
-process.once('SIGTERM', shutdown);
+process.once('SIGINT', () => shutdown());
+process.once('SIGTERM', () => shutdown());
 
 startBot().catch(error => {
   console.error(chalk.red('Failed to start bot:'), error);

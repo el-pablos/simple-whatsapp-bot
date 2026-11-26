@@ -6,7 +6,7 @@
 
 [![Node](https://img.shields.io/badge/node-%3E%3D20-3fb950?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Baileys](https://img.shields.io/badge/Baileys-6.7.24-58a6ff)](https://github.com/WhiskeySockets/Baileys)
-[![Tests](https://img.shields.io/badge/tests-40%20pass-3fb950)](tests)
+[![Tests](https://img.shields.io/badge/tests-node%20--test-3fb950)](tests)
 [![Commands](https://img.shields.io/badge/commands-61-8957e5)](#-semua-command-61)
 [![PM2](https://img.shields.io/badge/PM2-ready-f38020?logo=pm2&logoColor=white)](#-jalanin-di-produksi-dengan-pm2)
 [![License](https://img.shields.io/badge/license-MIT-8b949e)](#-kredit--lisensi)
@@ -21,7 +21,7 @@
 
 ## 📖 Deskripsi Proyek
 
-**OngBak-Bot** itu bot WhatsApp buat ngelola grup, dibangun di atas [Baileys](https://github.com/WhiskeySockets/Baileys) 6.7.24 — library WebSocket yang ngikutin protokol WhatsApp Web. Jadi botnya jalan pakai **nomor WA biasa**: scan QR sekali, langsung hidup. Gak perlu Business API, gak perlu bayar Meta, gak perlu ribet verifikasi bisnis.
+**OngBak-Bot** itu bot WhatsApp buat ngelola grup, dibangun di atas [Baileys](https://github.com/WhiskeySockets/Baileys) 6.7.24 — library WebSocket yang ngikutin protokol WhatsApp Web. Jadi botnya jalan pakai **nomor WA biasa**: tautkan sekali pakai pairing code (default) atau QR. Gak perlu Business API, gak perlu bayar Meta, gak perlu ribet verifikasi bisnis.
 
 Bot ini dirancang buat skenario **grup komunitas / grup hangout** yang biasanya cuma butuh tiga hal:
 
@@ -289,11 +289,16 @@ nano .env   # isi OWNER_NUMBER (format internasional, angka aja, misal 628123456
 npm start
 ```
 
-Pas pertama jalan, bot nampilin **QR code** di terminal. Scan pakai WhatsApp → *Perangkat Tertaut* → *Tautkan Perangkat*. Selesai. Sesi kesimpen di `session/`, jadi **restart gak perlu scan ulang** (kecuali logout dari HP atau sesi beneran mati).
+### Tautkan WhatsApp pertama kali
+
+- **Pairing code (default):** isi `PAIRING_PHONE` di `.env` dengan nomor akun WhatsApp bot dalam format internasional. Jalankan `npm start` di terminal pribadi. Di HP, buka **WhatsApp → Perangkat tertaut → Tautkan perangkat → Tautkan dengan nomor telepon**, lalu masukkan kode dari terminal.
+- **QR code:** set `PAIRING_MODE=qr` di `.env`, jalankan `npm start`, lalu scan QR lewat **Perangkat tertaut → Tautkan perangkat**. `PAIRING_PHONE` gak diperlukan.
+
+Bot baru tertaut kalau terminal menampilkan `OngBak-Bot is ready!` (nama menyesuaikan `BOT_NAME`). Keluar dengan `Ctrl+C`, lalu lanjutkan lewat PM2. Restart pakai sesi tersimpan di `session/`, tanpa minta kode ulang. Jangan unggah kode, QR aktif, atau file sesi.
 
 <div align="center">
-<img src="docs/ss/ss-boot.png" alt="Proses boot dan QR" width="620"/>
-<p><i>Proses boot: bot nyambung ke WhatsApp, lalu nampilin QR buat dipasangkan.</i></p>
+<img src="docs/ss/ss-boot.png" alt="Contoh log startup WhatsApp" width="620"/>
+<p><i>Contoh startup; proses yang hidup belum membuktikan akun berhasil tertaut.</i></p>
 </div>
 
 ---
@@ -335,7 +340,7 @@ Isi `ecosystem.config.js` dan alasannya:
 
 Semantik keluar prosesnya jelas:
 
-- **Exit 0** → sesi WA logout / QR expired. PM2 **berhenti** (percuma restart, harus pairing ulang).
+- **Exit 0** → stop normal, sesi WA logout, atau pairing belum selesai saat koneksi ditutup. Pairing baru dijalankan manual di terminal, bukan lewat PM2.
 - **Exit 1** → koneksi gagal terus / error fatal. PM2 **restart** otomatis.
 - **SIGINT/SIGTERM** → shutdown rapi: timer dihentikan, data pending di-flush ke disk, baru proses mati. Poin dan jadwal gak ilang.
 
@@ -353,6 +358,8 @@ Mau lihat kesehatan bot dari WhatsApp? Kirim `.performance` — bot lapor uptime
 | `OWNER_NAME` | ❌ | `Ong-Bak` | tampil di `.owner` |
 | `OWNER_GITHUB` | ❌ | `rickyzakariap` | username GitHub di `.owner` |
 | `COMMAND_PREFIX` | ❌ | `.` | prefix command |
+| `PAIRING_MODE` | ❌ | `code` | `code` atau `qr`; cuma dibaca saat belum ada sesi tertaut |
+| `PAIRING_PHONE` | Untuk pairing code | kosong | nomor WhatsApp bot, bukan nomor owner; format internasional |
 | `SESSION_NAME` | ❌ | `session` | folder sesi Baileys |
 | `TIMEZONE` | ❌ | `Asia/Jakarta` | dipakai jadwal & ulang tahun |
 | `YTDLP_PATH` | ❌ | `yt-dlp` | opsional, buat `.yt` (video YouTube) |
@@ -363,7 +370,7 @@ Mau lihat kesehatan bot dari WhatsApp? Kirim `.performance` — bot lapor uptime
 
 ## 🧪 Testing
 
-**40 unit test** (13 bawaan + 27 pipeline tambahan), jalan pakai test runner bawaan Node — gak perlu install Jest:
+Tes unit, pipeline, dan pairing jalan pakai test runner bawaan Node — gak perlu install Jest:
 
 ```bash
 npm test
@@ -371,7 +378,7 @@ npm test
 
 <div align="center">
 <img src="docs/ss/ss-test.png" alt="Unit test" width="620"/>
-<p><i>Hasil tes: 40/40 hijau, 0 gagal.</i></p>
+<p><i>Arsip hasil tes sebelum fitur pairing code. Jalankan <code>npm test</code> buat hasil versi sekarang.</i></p>
 </div>
 
 Yang dites (semua beneran jalan, bukan tempelan):
@@ -450,15 +457,15 @@ Yang dites (semua beneran jalan, bukan tempelan):
 ## 🔧 Troubleshooting
 
 <details>
-<summary><b>QR code muncul terus / gak bisa pairing</b></summary>
+<summary><b>Kode atau QR kedaluwarsa / gak bisa pairing</b></summary>
 
-Hapus folder `session/`, jalankan ulang, scan dalam 60 detik pertama. Kalau tetap gagal, coba dari jaringan lain — sebagian IP VPS diblokir WhatsApp.
+Cek nomor internasional di `PAIRING_PHONE`, lalu jalankan ulang `npm start` dari terminal pribadi. Kalau kode tetap gagal, coba `PAIRING_MODE=qr`. Jangan hapus sesi yang masih aktif.
 </details>
 
 <details>
 <summary><b>Bot diam, gak jawab command</b></summary>
 
-Cek `pm2 logs ongbak-bot`. Kalau muncul `Logged out`, sesi udah mati: hapus `session/`, jalankan ulang, scan ulang. Kalau `Max reconnect attempts`, tunggu PM2 restart atau `pm2 restart ongbak-bot`.
+Cek `pm2 logs ongbak-bot`. Kalau WhatsApp di HP mengonfirmasi sesi sudah logout, hentikan PM2, pindahkan folder sesi lama ke cadangan privat, lalu tautkan ulang dari terminal. Kalau `Max reconnect attempts`, cek jaringan sebelum menjalankan `pm2 restart ongbak-bot`.
 </details>
 
 <details>
@@ -492,10 +499,10 @@ Cek `pm2 logs`. Kalau `Logged out`, itu bukan crash — itu sinyal harus scan QR
 | Metrik | Nilai |
 |---|---|
 | Total baris JS (tanpa `node_modules`) | ±6.700 |
-| Modul inti `src/lib` | 13 file |
+| Modul inti `src/lib` | 14 file |
 | Command di `src/commands/main` | 61 |
 | File database JSON | 9 |
-| Unit test | 40 (semua pass) |
+| Tes otomatis | 49 |
 | Dependensi runtime | 10 |
 | RAM idle (terukur) | ±120MB |
 | Bahasa | JavaScript (CommonJS) |
@@ -507,7 +514,7 @@ Cek `pm2 logs`. Kalau `Logged out`, itu bukan crash — itu sinyal harus scan QR
 
 <div align="center">
 <img src="docs/ss/ss-tree.png" alt="Struktur src/" width="620"/>
-<p><i>Struktur modul <code>src/</code> — 13 lib + 61 command.</i></p>
+<p><i>Arsip struktur <code>src/</code> sebelum penambahan modul pairing.</i></p>
 </div>
 
 ---
@@ -532,7 +539,7 @@ Kontribusi diterima. Caranya: fork → bikin branch (`feat/fitur-lu`) → pastik
 ```bash
 git fetch upstream
 git merge upstream/main --no-edit
-npm test   # pastikan masih 40/40
+npm test   # pastikan semua tes lulus
 git push origin main
 ```
 

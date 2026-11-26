@@ -486,8 +486,13 @@ async function startBot() {
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     // "append" contains history/backlog; only "notify" is a new message.
     if (type && type !== 'notify') return;
+    // Diproses paralel per pesan. Kalau serial, satu command download yang lama
+    // bakal nahan semua pesan lain (bot keliatan "nge-hang" di grup rame).
     for (const message of messages || []) {
-      await handleMessage(sock, message);
+      handleMessage(sock, message).catch(error => {
+        console.error('Error processing message:', error?.message || error);
+        performanceMonitor.recordError(error, 'message_processing');
+      });
     }
   });
 

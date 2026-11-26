@@ -417,7 +417,8 @@ async function startBot() {
   const sock = makeWASocket({
     ...(version ? { version } : {}),
     auth: state,
-    browser: [config.botName, 'Chrome', '120.0.0.0'],
+    // WhatsApp validates the companion OS for phone linking, not the bot's display name.
+    browser: options?.mode === 'code' ? ['Windows', 'Chrome', '131.0.0'] : [config.botName, 'Chrome', '120.0.0.0'],
     syncFullHistory: false,
     markOnlineOnConnect: false
   });

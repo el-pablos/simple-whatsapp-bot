@@ -2,7 +2,14 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 const { pairingOptions, createPairingHandler } = require('../src/lib/pairing');
+
+test('code mode uses a supported Windows Chrome companion instead of the bot name as OS', () => {
+  const entry = readFileSync(join(__dirname, '..', 'index.js'), 'utf8');
+  assert.match(entry, /browser:\s*options\?\.mode === 'code'\s*\?\s*\['Windows', 'Chrome', '[0-9.]+'\]/);
+});
 
 test('default pairing mode normalizes an international phone number', () => {
   assert.deepEqual(pairingOptions({ phone: '+62 812-0000-0000', isTTY: true }), {

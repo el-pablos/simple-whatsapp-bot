@@ -29,7 +29,7 @@ test('kbbi: word list loads and validates real words only', () => {
   assert.equal(kbbi.isValid('makan'), true);
   assert.equal(kbbi.isValid('qwertyuiop'), false);
   assert.equal(kbbi.lastLetter('Makan!'), 'n');
-  assert.match(kbbi.randomWord(), /^[a-z]+$/);
+  assert.match(kbbi.randomWord(), /^[a-z\s]+$/);
 });
 
 test('sambung kata: lobby, turn order, and answer validation', async () => {

@@ -148,13 +148,11 @@ class ConnectionHealthMonitor {
         let status = 'healthy';
         let message = 'Connection is stable';
 
-        if (timeSinceLastMessage && timeSinceLastMessage > this.options.messageTimeoutMs * 2) {
-            status = 'critical';
-            message = 'No messages received in over 2 minutes';
-        } else if (timeSinceLastMessage && timeSinceLastMessage > this.options.messageTimeoutMs) {
-            status = 'warning';
-            message = 'No messages received in over 1 minute';
-        }
+        // Grup yang sepi itu normal; kekurangan pesan bukan berarti koneksi mati.
+        // Status tetap sehat selama socket terbuka; info dipakai untuk laporan, bukan penentu status.
+        message = timeSinceLastMessage
+            ? `${Math.round(timeSinceLastMessage / 1000)}s since last message`
+            : message;
 
         return {
             status,

@@ -7,7 +7,8 @@ const ALIASES = {
   sk: 'skata',
   sambungkata: 'skata',
   werewolf: 'ww',
-  wwgc: 'ww'
+  wwgc: 'ww',
+  sewacek: 'sewa'
 };
 
 function resolve(name) {

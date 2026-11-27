@@ -31,7 +31,8 @@ module.exports = {
     welcome: 'welcome.json',
     polls: 'polls.json',
     portfolio: 'portfolio.json',
-    warnings: 'warnings.json'
+    warnings: 'warnings.json',
+    sewa: 'sewa.json'
   },
 
   // Background polling intervals (in milliseconds)

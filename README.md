@@ -446,6 +446,8 @@ Yang dites (semua beneran jalan, bukan tempelan):
 | `.tictactoe` | XO dua pemain |
 | `.skata` / `.sk` | Sambung kata, jawab langsung di chat |
 | `.ww` / `.werewolf` | Werewolf: peran rahasia via DM, mulai dari 2 pemain |
+| `.sewa` | Lihat harga sewa bot dan cek status |
+| `.sewaadd` / `.sewalist` | Owner: kelola sewa grup |
 | `.points` / `.points top` | Poin gabungan chat & game |
 | `.count` / `.count top` | Jumlah pesan member (hitungan murni) |
 

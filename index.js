@@ -28,6 +28,7 @@ const aliases = require('./src/lib/command-aliases');
 const sambungKata = require('./src/lib/sambung-kata');
 const gameAnswers = require('./src/lib/game-answers');
 const groupActivity = require('./src/lib/group-activity');
+const sewa = require('./src/lib/sewa');
 const { hasLinkedSession, pairingOptions, createPairingHandler } = require('./src/lib/pairing');
 
 ffmpeg.setFfmpegPath(ffmpegPath);
@@ -401,6 +402,14 @@ async function handleMessage(sock, msg, type) {
 
     if (!isCommand) return;
 
+    // Cek sewa: kalau grup expired, tolak semua command kecuali .sewa dan .owner
+    if (jid.endsWith('@g.us')) {
+      const entry = await sewa.get(jid);
+      if (entry && !sewa.isActive(entry) && !['sewa', 'owner', 'help', 'menu'].includes(String(body.slice(config.commandPrefix.length).trim().split(/\s+/)[0] || '').toLowerCase())) {
+        return sock.sendMessage(jid, { text: '⏳ Masa sewa bot di grup ini udah habis. Ketik *.sewa* buat lihat paket, atau hubungi owner.' }, { quoted: msg });
+      }
+    }
+
     const args = body.slice(config.commandPrefix.length).trim().split(/\s+/).filter(Boolean);
     const command = aliases.resolve(args.shift());
     if (!command || !commandLoader.hasCommand(command)) return;
@@ -543,6 +552,22 @@ async function startBot() {
 
       clearBackgroundIntervals();
       await pollBackground(sock);
+
+      // Cek sewa expired saat startup, leave grup yang udah lewat masa aktif.
+      try {
+        const expired = await sewa.expired();
+        for (const item of expired) {
+          console.log(`Sewa expired: ${item.jid}, bot leaving...`);
+          await sock.sendMessage(item.jid, { text: '⏳ Masa sewa grup ini udah habis. Bot akan keluar. Sewa lagi di .sewa ya!' }).catch(() => {});
+          await sock.groupLeave(item.jid).catch(() => {});
+          await sewa.remove(item.jid);
+        }
+        const soon = await sewa.expiringSoon();
+        for (const item of soon) {
+          const days = sewa.daysLeft(item);
+          await sock.sendMessage(item.jid, { text: `⚠️ Sewa grup ini sisa ${days} hari. Perpanjang di .sewa ya!` }).catch(() => {});
+        }
+      } catch (e) { console.error('Sewa check error:', e.message); }
     }
   });
 

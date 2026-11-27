@@ -28,7 +28,7 @@ const CATEGORIES = [
   },
   {
     title: 'Admin',
-    commands: ['addtrigger', 'deltrigger', 'listtriggers', 'autoresponder', 'broadcast', 'performance']
+    commands: ['addtrigger', 'deltrigger', 'listtriggers', 'autoresponder', 'broadcast', 'performance', 'sewa', 'sewaadd', 'sewalist']
   }
 ];
 

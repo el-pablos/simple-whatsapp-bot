@@ -1,0 +1,50 @@
+const config = require('../../../config');
+const sewa = require('../../lib/sewa');
+const theme = require('../../lib/biblical-theme');
+const { isOwner } = require('../../lib/permissions');
+
+module.exports = {
+  name: 'sewa',
+  description: 'Lihat harga sewa bot atau cek status sewa grup',
+  usage: '.sewa | .sewa cek',
+  async execute(sock, msg, args) {
+    const jid = msg.key.remoteJid;
+    const sub = (args[0] || '').toLowerCase();
+
+    if (sub === 'cek') {
+      const entry = await sewa.get(jid);
+      if (!entry || !sewa.isActive(entry)) {
+        return sock.sendMessage(jid, { text: 'Grup ini gak punya sewa aktif.' }, { quoted: msg });
+      }
+      const days = sewa.daysLeft(entry);
+      return sock.sendMessage(jid, {
+        text: [
+          theme.banner('guide'),
+          '',
+          theme.section('Status Sewa'),
+          theme.entry('', '⏳ Sisa waktu', `${days} hari`),
+          theme.entry('', '📅 Berakhir', new Date(entry.expired).toLocaleDateString('id-ID', { timeZone: config.timezone })),
+          theme.footer()
+        ].join('\n')
+      }, { quoted: msg });
+    }
+
+    const info = [
+      theme.banner('guide'),
+      '',
+      theme.section('Sewa Bot Moonveil'),
+      '',
+      theme.verseText('_Sewa bot buat grupmu, bayar sekali, bot jalan sesuai paket._'),
+      '',
+      theme.section('Paket'),
+      sewa.formatPrice(),
+      '',
+      theme.divider(),
+      theme.verseText(`Cara sewa: hubungi owner di *.owner*, kirim bukti bayar, owner aktifkan paket.`),
+      theme.verseText(`Cek status: *.sewa cek*`),
+      theme.footer()
+    ].join('\n');
+
+    return sock.sendMessage(jid, { text: info }, { quoted: msg });
+  }
+};

@@ -26,6 +26,7 @@ const { getSender, mentionJid } = require('./src/lib/permissions');
 const { getDateParts } = require('./src/lib/time');
 const aliases = require('./src/lib/command-aliases');
 const sambungKata = require('./src/lib/sambung-kata');
+const gameAnswers = require('./src/lib/game-answers');
 const groupActivity = require('./src/lib/group-activity');
 const { hasLinkedSession, pairingOptions, createPairingHandler } = require('./src/lib/pairing');
 
@@ -362,6 +363,14 @@ async function handleMessage(sock, msg, type) {
 
     if (!isCommand && jid.endsWith('@g.us') && body.trim()) {
       const game = sambungKata.answer(jid, sender, body);
+      if (!game.consumed) {
+        const reply = gameAnswers.handle(jid, sender, body);
+        if (reply) {
+          const mentions = (reply.text.match(/@\d+/g) || []).map(name => name.slice(1) + '@s.whatsapp.net');
+          await sock.sendMessage(jid, { text: reply.text, mentions }, { quoted: msg });
+          return;
+        }
+      }
       if (game.consumed) {
         if (game.ok) {
           await sock.sendMessage(jid, {

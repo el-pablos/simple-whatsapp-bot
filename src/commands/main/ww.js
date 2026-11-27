@@ -1,4 +1,4 @@
-const { open, join, start, beginNight, act, vote, stop, getRoom } = require('../../lib/werewolf');
+const { open, join, start, composition, act, vote, stop, getRoom } = require('../../lib/werewolf');
 const { getSender, getTargetJid } = require('../../lib/permissions');
 
 const ROLE_TEXT = {
@@ -33,6 +33,18 @@ async function sendRoles(sock, room) {
 
 function wire(sock, chatId, msg, room) {
   room.onEvent = event => {
+    if (event.type === 'vote_start') {
+      return sock.sendMessage(chatId, {
+        text: [
+          `🗳️ *SIANG ${event.day}* — voting dimulai.`,
+          'Vote pakai *.ww vote <nomor>* atau tag orangnya. Voting seri = tidak ada yang diberantas.',
+          '',
+          '*Daftar pemain:*',
+          roster(room)
+        ].join('\n'),
+        mentions: room.players.filter(player => player.alive).map(player => player.jid)
+      }, { quoted: msg });
+    }
     if (event.type === 'night_start') {
       return sock.sendMessage(chatId, { text: `🌙 *MALAM ${event.day}* — werewolf pilih target, peramal cek, dokter jaga. Semua lewat DM ke bot, 60 detik.` }, { quoted: msg });
     }
@@ -74,7 +86,7 @@ function wire(sock, chatId, msg, room) {
 module.exports = {
   name: 'ww',
   description: 'Werewolf: werewolf, peramal, dokter, voting warga',
-  usage: '.ww (buka/join) | .ww start | .ww kill/cek/selamatkan <nomor> (DM) | .ww vote <@user|nomor> | .ww stop',
+  usage: '.ww (buka/join) | .ww start (min. 2) | .ww kill/cek/selamatkan <nomor> (DM) | .ww vote <@user|nomor> | .ww stop',
   async execute(sock, msg, args) {
     const chatId = msg.key.remoteJid;
     const sender = getSender(msg);
@@ -121,15 +133,18 @@ module.exports = {
       if (!result.ok) return sock.sendMessage(chatId, { text: result.message }, { quoted: msg });
       wire(sock, chatId, msg, result.room);
       await sendRoles(sock, result.room);
-      const wolfCount = result.room.players.filter(player => player.role === 'werewolf').length;
+      const setup = composition(result.room.players.length);
+      const firstPhase = result.room.phase === 'day' ? 'siang (voting dulu)' : 'malam';
       await sock.sendMessage(chatId, {
         text: [
           `🌙 *Werewolf dimulai* — ${result.room.players.length} pemain.`,
-          `Komposisi: ${wolfCount} werewolf, 1 peramal, 1 dokter, ${result.room.players.length - wolfCount - 2} warga.`,
+          `Komposisi: ${setup.werewolf} werewolf, ${setup.seer ? '1 peramal' : 'tanpa peramal'}, ${setup.doctor ? '1 dokter' : 'tanpa dokter'}.`,
+          result.room.players.length <= 3
+            ? 'Mode kilat: mulai dari siang, voting dulu sebelum malam.'
+            : `Mulai dari ${firstPhase}.`,
           'Peran dikirim ke DM masing-masing. Cek DM sekarang.'
         ].join('\n')
       }, { quoted: msg });
-      beginNight(result.room);
       return;
     }
 

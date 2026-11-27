@@ -1,41 +1,60 @@
 const config = require('../../../config');
 const { addPoint } = require('./points');
+const gameAnswers = require('../../lib/game-answers');
+
 const questions = [
   { q: 'Ibukota Indonesia?', a: 'jakarta' },
   { q: '2 + 2 = ?', a: '4' },
   { q: 'Warna bendera Jepang?', a: 'putih merah' },
   { q: 'Siapa penemu lampu?', a: 'thomas edison' },
-  { q: 'Planet terbesar di tata surya?', a: 'jupiter' },
+  { q: 'Planet terbesar di tata surya?', a: 'jupiter' }
 ];
 const games = {};
 const timers = {};
 
+function normalize(text) {
+  return String(text || '').toLowerCase().replace(/[^\w\s]/g, '').replace(/\s+/g, ' ').trim();
+}
+
 module.exports = {
   name: 'quiz',
-  description: 'Quiz/Trivia: Jawab pertanyaan acak!',
-  usage: '.quiz [start|<jawaban>]',
+  description: 'Quiz/Trivia: jawab langsung di chat atau pakai .quiz <jawaban>',
+  usage: '.quiz start | jawab langsung di chat',
   async execute(sock, msg, args) {
     const id = msg.key.remoteJid;
     if (!games[id] || args[0] === 'start') {
       const q = questions[Math.floor(Math.random() * questions.length)];
       games[id] = q;
+      gameAnswers.register(id, (text, sender) => {
+        if (normalize(text) !== normalize(q.a)) return null;
+        delete games[id];
+        gameAnswers.clear(id);
+        if (timers[id]) clearTimeout(timers[id]);
+        addPoint(id, sender, config.games.quiz.pointsForCorrect).catch(() => {});
+        return `Benar! 🎉 @${sender.split('@')[0]} (+${config.games.quiz.pointsForCorrect} poin)`;
+      });
       if (timers[id]) clearTimeout(timers[id]);
       timers[id] = setTimeout(() => {
         delete games[id];
-        sock.sendMessage(id, { text: '⏰ Waktu habis! Game quiz berakhir.' }).catch(() => {});
+        gameAnswers.clear(id);
+        sock.sendMessage(id, { text: `⏰ Waktu habis! Jawabannya *${q.a.toUpperCase()}*` }).catch(() => {});
       }, config.games.quiz.timeout);
-      return sock.sendMessage(id, { text: `Quiz: ${q.q} (${config.games.quiz.timeout / 1000} detik)` }, { quoted: msg });
+      return sock.sendMessage(id, {
+        text: `Quiz: ${q.q} (${config.games.quiz.timeout / 1000} detik)\nJawab langsung di chat, gak perlu pakai command.`,
+        mentions: []
+      }, { quoted: msg });
     }
-    if (!games[id]) return sock.sendMessage(id, { text: 'Ketik .quiz start untuk mulai.' }, { quoted: msg });
-    const answer = args.join(' ').toLowerCase();
-    if (!answer) return sock.sendMessage(id, { text: 'Masukkan jawaban.' }, { quoted: msg });
-    if (answer === games[id].a) {
+
+    const answer = normalize(args.join(' '));
+    if (!answer) return sock.sendMessage(id, { text: 'Masukkan jawaban, atau ketik langsung di chat.' }, { quoted: msg });
+    if (answer === normalize(games[id].a)) {
+      const q = games[id];
       delete games[id];
+      gameAnswers.clear(id);
       if (timers[id]) clearTimeout(timers[id]);
       await addPoint(id, msg.key.participant || msg.key.remoteJid, config.games.quiz.pointsForCorrect);
       return sock.sendMessage(id, { text: `Benar! 🎉 (+${config.games.quiz.pointsForCorrect} poin)` }, { quoted: msg });
-    } else {
-      return sock.sendMessage(id, { text: 'Salah! Coba lagi.' }, { quoted: msg });
     }
-  },
-}; 
+    return sock.sendMessage(id, { text: 'Salah! Coba lagi.' }, { quoted: msg });
+  }
+};

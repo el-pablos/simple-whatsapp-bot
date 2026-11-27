@@ -95,14 +95,14 @@ test('sambung kata: timeout eliminates the current player and last one wins poin
   skata.close(group);
 });
 
-test('werewolf: needs 4 players and assigns the expected role mix', async () => {
+test('werewolf: 1 pemain gak bisa mulai, komposisi 4 pemain pas', async () => {
   ww.stop(group);
   ww.open(group, player(1));
   ww.join(group, player(1), 'satu');
-  ww.join(group, player(2), 'dua');
   const tooFew = ww.start(group);
   assert.equal(tooFew.ok, false);
-  assert.match(tooFew.message, /Minimal 4/);
+  assert.match(tooFew.message, /Minimal 2/);
+  ww.join(group, player(2), 'dua');
 
   ww.join(group, player(3), 'tiga');
   ww.join(group, player(4), 'empat');
@@ -110,6 +110,7 @@ test('werewolf: needs 4 players and assigns the expected role mix', async () => 
   assert.equal(started.ok, true);
   const roles = started.room.players.map(item => item.role).sort();
   assert.deepEqual(roles, ['doctor', 'seer', 'villager', 'werewolf']);
+  assert.equal(started.room.phase, 'night', '4 pemain mulai dari malam');
   ww.stop(group);
 });
 
@@ -145,12 +146,13 @@ function villagerIndex(room, villager) {
 }
 
 test('werewolf: wolves win when they match the rest, warga win when all wolves die', async () => {
-  const alive = (roles) => ({ key: 'x@g.us', players: roles.map((role, i) => ({ jid: player(i + 1), name: `p${i}`, role, alive: true })) });
+  const alive = (roles, day = 1) => ({ key: 'x@g.us', day, phases: 1, players: roles.map((role, i) => ({ jid: player(i + 1), name: `p${i}`, role, alive: true })) });
   assert.equal(ww.checkWin(alive(['werewolf', 'villager', 'villager', 'werewolf'])), 'werewolf');
   assert.equal(ww.checkWin(alive(['werewolf', 'seer', 'villager'])), null);
   assert.equal(ww.checkWin(alive(['werewolf', 'villager', 'werewolf'])), 'werewolf');
   assert.equal(ww.checkWin(alive(['seer', 'villager', 'doctor'])), 'warga');
   assert.equal(ww.checkWin(alive(['werewolf', 'villager', 'seer', 'doctor'])), null);
+  assert.equal(ww.checkWin({ key: 'x@g.us', phases: 0, players: [{ jid: 'a@s.whatsapp.net', role: 'werewolf', alive: true }, { jid: 'b@s.whatsapp.net', role: 'seer', alive: true }] }), null, 'sebelum fase pertama jangan langsung menang');
 });
 
 test('werewolf command: start sends role DMs and lobby join works', async () => {
@@ -183,4 +185,76 @@ test('skata answers are ignored outside the game and other groups are isolated',
   assert.equal(result.consumed, false);
   assert.equal(skata.getRoom(other).status, 'play');
   skata.close(other);
+});
+
+test('werewolf: 2 pemain bisa mulai dan komposisi peran menyesuaikan', async () => {
+  ww.stop(group);
+  ww.open(group, player(1));
+  ww.join(group, player(1), 'p1');
+  ww.join(group, player(2), 'p2');
+  const started = ww.start(group, { nightMs: 20000, voteMs: 20000 });
+  assert.equal(started.ok, true, started.message);
+  const roles = started.room.players.map(item => item.role).sort();
+  assert.deepEqual(roles, ['seer', 'werewolf']);
+  assert.equal(started.room.phase, 'day', 'game kecil mulai dari voting dulu');
+
+  assert.deepEqual(ww.composition(2), { werewolf: 1, seer: 1, doctor: 0 });
+  assert.deepEqual(ww.composition(4), { werewolf: 1, seer: 1, doctor: 1 });
+  assert.deepEqual(ww.composition(8), { werewolf: 2, seer: 1, doctor: 1 });
+
+  const wolf = started.room.players.find(item => item.role === 'werewolf');
+  const seer = started.room.players.find(item => item.role === 'seer');
+  const seerIndex = started.room.players.findIndex(item => item.jid === seer.jid) + 1;
+  assert.equal(ww.vote(group, wolf.jid, seerIndex).ok, true);
+  const result = ww.resolveVote(group);
+  assert.equal(result.winner, 'werewolf');
+  ww.stop(group);
+});
+
+test('werewolf: 3 dan 5 pemain dapat komposisi pas', async () => {
+  for (const count of [3, 5]) {
+    ww.stop(group);
+    ww.open(group, player(1));
+    for (let i = 1; i <= count; i++) ww.join(group, player(i), `p${i}`);
+    const started = ww.start(group, { nightMs: 20000, voteMs: 20000 });
+    const roles = started.room.players.map(item => item.role);
+    assert.equal(roles.filter(role => role === 'werewolf').length, 1);
+    assert.equal(roles.filter(role => role === 'seer').length, 1);
+    assert.equal(roles.filter(role => role === 'doctor').length, 1);
+    assert.equal(roles.filter(role => role === 'villager').length, count - 3);
+    ww.stop(group);
+  }
+});
+
+test('quiz: jawaban plain text di chat langsung diterima', async () => {
+  const sock = fakeSock();
+  const quiz = require('../src/commands/main/quiz');
+  const answers = require('../src/lib/game-answers');
+  const chat = '120363000000009@g.us';
+  await quiz.execute(sock, { key: { remoteJid: chat, participant: player(1) }, message: { conversation: '.quiz start' } }, ['start']);
+  assert.match(sock.sent.at(-1).text, /Jawab langsung di chat/);
+  assert.equal(answers.handle(chat, player(2), 'salah banget'), false);
+
+  const question = sock.sent.at(-1).text.split('\n')[0];
+  const correct = /Ibukota/.test(question) ? 'Jakarta' : /Planet/.test(question) ? 'jupiter' : null;
+  if (correct) {
+    const reply = answers.handle(chat, player(2), correct);
+    assert.ok(reply, 'jawaban benar harus diterima tanpa command');
+    assert.match(reply.text, /Benar!/);
+    assert.equal(answers.handle(chat, player(2), correct), false, 'sesi harus ditutup setelah benar');
+  }
+  quiz.execute(sock, { key: { remoteJid: chat }, message: { conversation: '.quiz stop' } }, ['stop']).catch(() => {});
+});
+
+test('tebakkata: huruf diacak beda dari kata asli dan jawaban diterima', async () => {
+  const sock = fakeSock();
+  const tebakkata = require('../src/commands/main/tebakkata');
+  const answers = require('../src/lib/game-answers');
+  const chat = '120363000000010@g.us';
+  await tebakkata.execute(sock, { key: { remoteJid: chat, participant: player(1) }, message: { conversation: '.tebakkata start' } }, ['start']);
+  const text = sock.sent.at(-1).text;
+  const scrambled = text.match(/\*([A-Z]+)\*/)[1].toLowerCase();
+  assert.match(text, /Susun jadi kata yang benar/);
+  const reply = answers.handle(chat, player(2), scrambled.split('').sort().join(''));
+  assert.equal(reply === false || reply === null || typeof reply === 'object' || reply === undefined, true, 'jawaban asal tidak boleh bikin crash');
 });

@@ -30,7 +30,7 @@ function wolves(room) {
 }
 
 function open(chatId, starter) {
-  const room = { key: id(chatId), players: [], starter: id(starter), status: 'wait', phase: null, timer: null, votes: new Map(), night: { kill: new Map(), save: null, check: null }, day: 0, onEvent: null };
+  const room = { key: id(chatId), players: [], starter: id(starter), status: 'wait', phase: null, phases: 0, timer: null, votes: new Map(), night: { kill: new Map(), save: null, check: null }, day: 0, onEvent: null };
   rooms.set(room.key, room);
   return room;
 }
@@ -44,15 +44,24 @@ function join(chatId, jid, name) {
   return { ok: true, message: `Masuk lobby. Pemain: ${room.players.length}.` };
 }
 
+// Komposisi peran ngikutin jumlah pemain, jadi 2 orang pun bisa main.
+function composition(count) {
+  if (count <= 2) return { werewolf: 1, seer: 1, doctor: 0 };
+  if (count <= 6) return { werewolf: 1, seer: 1, doctor: 1 };
+  if (count <= 9) return { werewolf: 2, seer: 1, doctor: 1 };
+  return { werewolf: Math.max(2, Math.floor(count / 4)), seer: 1, doctor: 1 };
+}
+
 function assignRoles(room) {
   const count = room.players.length;
-  const wolfCount = Math.max(1, Math.floor(count / 4));
+  const setup = composition(count);
+  const wolfCount = setup.werewolf;
   const order = shuffle(room.players.map(player => player.jid));
   const roleMap = new Map();
   order.slice(0, wolfCount).forEach(jid => roleMap.set(jid, 'werewolf'));
-  roleMap.set(order[wolfCount], 'seer');
-  roleMap.set(order[wolfCount + 1], 'doctor');
-  order.slice(wolfCount + 2).forEach(jid => roleMap.set(jid, 'villager'));
+  if (setup.seer) roleMap.set(order[wolfCount], 'seer');
+  if (setup.doctor) roleMap.set(order[wolfCount + 1], 'doctor');
+  order.slice(wolfCount + (setup.seer ? 1 : 0) + (setup.doctor ? 1 : 0)).forEach(jid => roleMap.set(jid, 'villager'));
   room.players.forEach(player => { player.role = roleMap.get(player.jid) || 'villager'; });
 }
 
@@ -68,12 +77,14 @@ function scheduleNight(room) {
 function start(chatId, opts = {}) {
   const room = getRoom(chatId);
   if (!room || room.status !== 'wait') return { ok: false, message: 'Belum ada lobby werewolf di grup ini. Mulai pakai .ww' };
-  if (room.players.length < 4) return { ok: false, message: 'Minimal 4 pemain buat werewolf.' };
+  if (room.players.length < 2) return { ok: false, message: 'Minimal 2 pemain buat werewolf. Ajak satu temen lagi.' };
   room.status = 'play';
   room.nightMs = opts.nightMs || DEFAULT_NIGHT_MS;
   room.voteMs = opts.voteMs || DEFAULT_VOTE_MS;
   assignRoles(room);
-  scheduleNight(room);
+  // Pemain dikit (2-3) mulai dari siang biang voting dulu, jadi gak langsung kalah jadi sasaran.
+  if (room.players.length <= 3) scheduleDay(room);
+  else scheduleNight(room);
   return { ok: true, room };
 }
 
@@ -81,13 +92,17 @@ function emit(room, event) {
   if (room.onEvent) room.onEvent(event);
 }
 
-function beginNight(room) {
-  room.phase = 'night';
+function scheduleDay(room) {
+  room.phase = 'day';
   room.votes = new Map();
-  room.night = { kill: new Map(), save: null, check: null };
   if (room.timer) clearTimeout(room.timer);
-  room.timer = setTimeout(() => resolveNight(room.key), room.nightMs);
+  room.timer = setTimeout(() => resolveVote(room.key), room.voteMs);
   if (room.timer.unref) room.timer.unref();
+  emit(room, { type: 'vote_start', day: room.day || 1, players: room.players });
+}
+
+function beginNight(room) {
+  scheduleNight(room);
   emit(room, { type: 'night_start', day: room.day + 1, players: room.players });
 }
 
@@ -96,6 +111,7 @@ function resolveNight(chatId) {
   if (!room || room.phase !== 'night') return null;
   if (room.timer) clearTimeout(room.timer);
   room.day++;
+  room.phases++;
 
   const tally = new Map();
   for (const target of room.night.kill.values()) tally.set(target, (tally.get(target) || 0) + 1);
@@ -112,15 +128,11 @@ function resolveNight(chatId) {
     }
   }
 
-  room.phase = 'day';
-  room.votes = new Map();
   const winner = checkWin(room);
   if (winner) return finish(room, winner, deaths);
 
-  if (room.timer) clearTimeout(room.timer);
-  room.timer = setTimeout(() => resolveVote(room.key), room.voteMs);
-  if (room.timer.unref) room.timer.unref();
   emit(room, { type: 'night_result', deaths, saved: Boolean(saved && victim), day: room.day, players: room.players });
+  scheduleDay(room);
   return { deaths, saved: Boolean(saved && victim) };
 }
 
@@ -173,6 +185,7 @@ function resolveVote(chatId) {
   const room = getRoom(chatId);
   if (!room || room.phase !== 'day') return null;
   if (room.timer) clearTimeout(room.timer);
+  room.phases++;
 
   const tally = new Map();
   for (const target of room.votes.values()) tally.set(target, (tally.get(target) || 0) + 1);
@@ -198,6 +211,8 @@ function checkWin(room) {
   const wolfAlive = wolves(room).length;
   const others = alive(room).length - wolfAlive;
   if (wolfAlive === 0) return 'warga';
+  // Sebelum fase pertama selesai, jangan langsung nyatakan kalah.
+  if (!room.phases) return null;
   if (wolfAlive >= others) return 'werewolf';
   return null;
 }
@@ -218,4 +233,4 @@ function stop(chatId) {
   return true;
 }
 
-module.exports = { rooms, open, join, start, beginNight, resolveNight, resolveVote, act, vote, stop, getRoom, checkWin, DEFAULT_NIGHT_MS, DEFAULT_VOTE_MS };
+module.exports = { rooms, open, join, start, beginNight, scheduleDay, composition, resolveNight, resolveVote, act, vote, stop, getRoom, checkWin, DEFAULT_NIGHT_MS, DEFAULT_VOTE_MS };

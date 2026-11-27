@@ -275,7 +275,7 @@ test('game: semua file game sendMessage timeout pakai catch', () => {
   for (const f of ['quiz.js', 'tebakangka.js', 'tebakkata.js', 'math.js']) {
     const src = fs.readFileSync(path.join(__dirname, '../src/commands/main', f), 'utf8');
     assert.ok(
-      /sock\.sendMessage\(id, \{ text: '⏰.*\}\)\.catch\(\(\) => \{\}\)/.test(src),
+      /sock\.sendMessage\(id, \{ text: [`'"]⏰[\s\S]*?\}\)\.catch\(\(\) => \{\}\)/.test(src),
       `${f} harus pakai .catch di sendMessage timeout`
     );
   }

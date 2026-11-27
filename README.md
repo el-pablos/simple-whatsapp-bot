@@ -445,7 +445,7 @@ Yang dites (semua beneran jalan, bukan tempelan):
 | `.suit` | Suit melawan bot |
 | `.tictactoe` | XO dua pemain |
 | `.skata` / `.sk` | Sambung kata, jawab langsung di chat |
-| `.ww` / `.werewolf` | Werewolf: peran rahasia via DM |
+| `.ww` / `.werewolf` | Werewolf: peran rahasia via DM, mulai dari 2 pemain |
 | `.points` / `.points top` | Poin gabungan chat & game |
 | `.count` / `.count top` | Jumlah pesan member (hitungan murni) |
 

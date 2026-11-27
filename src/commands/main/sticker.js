@@ -5,23 +5,29 @@ const path = require('path');
 const axios = require('axios');
 const { downloadMediaMessage } = require('@whiskeysockets/baileys');
 const { getQuotedMessage } = require('../../lib/message');
+const { getOwnMedia } = require('../../lib/media-input');
 
 ffmpeg.setFfmpegPath(ffmpegPath);
 
 module.exports = {
   name: 'sticker',
   description: 'Convert an image, video, or image URL to a sticker',
-  usage: '.sticker (reply to image/video or send image URL)',
+  usage: '.sticker (kirim foto/video dengan caption ini, reply media, atau kirim URL) | alias .s',
   async execute(sock, msg, args) {
     let tempInput = null;
     let tempOutput = null;
 
     try {
       const quoted = getQuotedMessage(msg);
+      const own = getOwnMedia(msg, ['imageMessage', 'videoMessage']);
+      const source = own || (quoted ? { key: quoted.key, message: quoted.message } : null);
       let buffer;
       let mediaType = 'image';
 
-      if (quoted) {
+      if (own) {
+        mediaType = own.type === 'videoMessage' ? 'video' : 'image';
+        buffer = await downloadMediaMessage(source, 'buffer', {}, sock);
+      } else if (quoted) {
         if (quoted.message.imageMessage) {
           mediaType = 'image';
         } else if (quoted.message.videoMessage) {
@@ -45,7 +51,7 @@ module.exports = {
         buffer = Buffer.from(response.data);
       } else {
         return sock.sendMessage(msg.key.remoteJid, {
-          text: 'Reply to an image/video or send an image URL with .sticker'
+          text: 'Kirim foto/video dengan caption .sticker atau .s, reply medianya, atau kirim URL gambar.'
         }, { quoted: msg });
       }
 

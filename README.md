@@ -78,10 +78,10 @@ Tiap game punya timer sendiri (30–60 detik). Kalau gak ada yang jawab sampai w
 `.add`, `.kick`, `.promote`, `.demote`, `.mute`, `.unmute`, `.setsubject`, `.setdesc`, `.tagall`, `.link`, `.warn`/`.unwarn`, dan `.broadcast` (khusus owner). Semua command admin **dicek dua lapis**: yang ngetik harus admin/owner grup, DAN bot-nya sendiri harus admin kalau mau eksekusi aksi grup.
 
 ### 🤖 Auto-Reply Trigger
-`.addtrigger Halo|Halo juga! Ada yang bisa dibantu?` — bisa juga pakai media: reply ke sticker/gambar/video sambil nambahin trigger, jadi bisa bikin auto-reply sticker. Semua tersimpan per grup, bisa dihapus lewat `.deltrigger`.
+`.addtrigger Halo|Halo juga! Ada yang bisa dibantu?` — bisa juga pakai media: reply ke sticker/gambar/video, atau lampirin langsung sambil nulis caption `.addtrigger trigger`, jadi bisa bikin auto-reply sticker. Semua tersimpan per grup, bisa dihapus lewat `.deltrigger`.
 
 ### 📥 Downloader & Tools
-TikTok (tanpa watermark), YouTube MP3/video, Instagram, pencarian YouTube, sticker maker (ffmpeg), konversi sticker ke gambar, video ke MP3, harga crypto + TP/SL otomatis, top gainer/loser 24 jam, cuaca tanpa API key, berita Indonesia, berita anime, gambar random, dan polling/voting.
+TikTok (tanpa watermark), YouTube MP3/video, Instagram, pencarian YouTube, sticker maker (caption `.sticker` atau `.s`, reply, atau URL), konversi sticker ke gambar, video ke MP3, harga crypto + TP/SL otomatis, top gainer/loser 24 jam, cuaca tanpa API key, berita Indonesia, berita anime, gambar random, dan polling/voting.
 
 ---
 
@@ -454,7 +454,7 @@ Yang dites (semua beneran jalan, bukan tempelan):
 | `.coin` / `.topgainers` / `.toplosers` / `.portfolio` / `.alert` | Crypto |
 | `.weather` | Cuaca (tanpa API key) |
 | `.berita` / `.anime` | Berita Indonesia / anime |
-| `.sticker` / `.toimg` / `.tomp3` | Stiker & konversi |
+| `.sticker` / `.s` / `.toimg` / `.img` / `.tomp3` | Stiker & konversi, media bisa dari caption, reply, atau URL |
 | `.tiktok` / `.yt` | Unduh video publik; butuh `yt-dlp` di PATH PM2 atau `YTDLP_PATH` di `.env` |
 | `.ytmp3` / `.ytsearch` | Unduh audio atau cari video YouTube |
 | `.ig` | Foto/video dari embed publik postingan atau Reel Instagram; maksimal 10 item per command |

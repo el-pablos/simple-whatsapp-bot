@@ -24,7 +24,7 @@ const CATEGORIES = [
   },
   {
     title: 'Group',
-    commands: ['add', 'kick', 'promote', 'demote', 'mute', 'unmute', 'setsubject', 'setdesc', 'tagall', 'link', 'warn', 'unwarn', 'welcome', 'setwelcome', 'setgoodbye', 'poll', 'vote', 'pollresult', 'schedule', 'alert', 'birthday', 'points', 'count']
+    commands: ['add', 'kick', 'promote', 'demote', 'mute', 'unmute', 'setsubject', 'setdesc', 'tagall', 'link', 'warn', 'unwarn', 'welcome', 'setwelcome', 'setgoodbye', 'poll', 'vote', 'pollresult', 'schedule', 'alert', 'birthday', 'points', 'count', 'groupid']
   },
   {
     title: 'Admin',

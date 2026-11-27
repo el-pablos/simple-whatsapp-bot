@@ -448,6 +448,7 @@ Yang dites (semua beneran jalan, bukan tempelan):
 | `.ww` / `.werewolf` | Werewolf: peran rahasia via DM, mulai dari 2 pemain |
 | `.sewa` | Lihat harga sewa bot dan cek status |
 | `.sewaadd` / `.sewalist` | Owner: kelola sewa grup |
+| `.groupid` | Dapatkan ID grup buat dikirim ke owner (admin only) |
 | `.points` / `.points top` | Poin gabungan chat & game |
 | `.count` / `.count top` | Jumlah pesan member (hitungan murni) |
 

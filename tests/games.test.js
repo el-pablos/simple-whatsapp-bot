@@ -139,7 +139,10 @@ test('werewolf: night kill, doctor save, and vote lynch', async () => {
   assert.equal(night.deaths.length, 0, 'dokter yang jaga harus bikin target selamat');
   assert.equal(villager.alive, true);
 
-  assert.equal(ww.vote(group, player(1), villagerIndex(room, villager)).ok, true);
+  // Wolf votes untuk villager, doctor juga votes villager, biar pasti lynched.
+  const vIdx = room.players.findIndex(item => item.jid === villager.jid) + 1;
+  assert.equal(ww.vote(group, wolf.jid, vIdx).ok, true);
+  assert.equal(ww.vote(group, doctor.jid, vIdx).ok, true);
   const voteResult = ww.resolveVote(group);
   assert.equal(voteResult.lynched?.jid, villager.jid);
   ww.stop(group);

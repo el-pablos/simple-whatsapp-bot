@@ -26,7 +26,7 @@
 Bot ini dirancang buat skenario **grup komunitas / grup hangout** yang biasanya cuma butuh tiga hal:
 
 1. **Welcome & goodbye otomatis** — ada yang join atau keluar, bot nyapa pakai template yang bisa diatur sendiri per grup. Placeholder `@user` dan `@group` otomatis keganti (dan `@group` sekarang nampilin **nama grup asli**, bukan angka JID mentah).
-2. **Game buat ramein grup** — quiz, tebak angka, tebak kata, math challenge, suit, dan tictactoe dua pemain. Semua game nyambung ke sistem poin.
+2. **Game buat ramein grup** — quiz, tebak angka, tebak kata, math challenge, suit, tictactoe dua pemain, **sambung kata** (semua grup, jawab langsung di chat), dan **werewolf** (peran dikirim via DM: werewolf, peramal, dokter, warga). Semua game nyambung ke sistem poin.
 3. **Baca aktivitas member** — `.count` menghitung pesan member per grup, tanpa dicampur poin game. `.points` tetap jadi skor gabungan buat seru-seruan. Jadi kelihatan siapa yang paling rajin ngobrol dan siapa yang cuma nonton.
 
 Selain itu ada fitur admin (kick, promosi, warn, mute grup), auto-reply trigger yang bisa pakai media/sticker, downloader (TikTok, YouTube, Instagram), tools crypto (harga coin real-time dari CoinGecko), polling/voting, jadwal pesan harian, pengingat ulang tahun, dan broadcast ke semua grup.
@@ -35,7 +35,7 @@ Selain itu ada fitur admin (kick, promosi, warn, mute grup), auto-reply trigger 
 
 <div align="center">
 <img src="docs/ss/ss-menu.png" alt="Menu bot" width="620"/>
-<p><i>Arsip menu sebelum <code>.count</code> masuk; jalankan <code>.menu</code> buat daftar terbaru (62 command).</i></p>
+<p><i>Arsip menu sebelum <code>.count</code>, <code>.skata</code>, dan <code>.ww</code> masuk; jalankan <code>.menu</code> buat daftar terbaru (64 command).</i></p>
 </div>
 
 ---
@@ -59,6 +59,8 @@ Selain itu ada fitur admin (kick, promosi, warn, mute grup), auto-reply trigger 
 | Math Challenge | `.math start` → jawab aritmatika | +3 |
 | Suit | `.suit batu` (melawan bot) | +2 |
 | TicTacToe | `.tictactoe start` → `.tictactoe join` → `.tictactoe 5` | +5 |
+| Sambung Kata | `.skata` → `.skata` (ikut) → `.skata start` → jawab langsung di chat | +50 |
+| Werewolf | `.ww` (ikut) → `.ww start` → aksi malam via DM, voting siang | — |
 
 Tiap game punya timer sendiri (30–60 detik). Kalau gak ada yang jawab sampai waktu habis, bot ngasih tahu dan state game-nya dibuang — gak nyangkut di memori.
 
@@ -87,7 +89,7 @@ TikTok (tanpa watermark), YouTube MP3/video, Instagram, pencarian YouTube, stick
 
 ## 🏗️ Arsitektur Proyek
 
-Total **±6.700 baris JavaScript**, terbagi jadi dua folder: `src/lib` (fondasi) dan `src/commands/main` (62 command). Tanpa framework aneh, tanpa ORM, tanpa database eksternal — sengaja, biar ringan dan gampang dirawat.
+Total **±7.100 baris JavaScript**, terbagi jadi dua folder: `src/lib` (fondasi) dan `src/commands/main` (64 command). Tanpa framework aneh, tanpa ORM, tanpa database eksternal — sengaja, biar ringan dan gampang dirawat.
 
 ```mermaid
 flowchart TB
@@ -442,6 +444,8 @@ Yang dites (semua beneran jalan, bukan tempelan):
 | `.math` | Tantangan aritmatika |
 | `.suit` | Suit melawan bot |
 | `.tictactoe` | XO dua pemain |
+| `.skata` / `.sk` | Sambung kata, jawab langsung di chat |
+| `.ww` / `.werewolf` | Werewolf: peran rahasia via DM |
 | `.points` / `.points top` | Poin gabungan chat & game |
 | `.count` / `.count top` | Jumlah pesan member (hitungan murni) |
 
@@ -510,8 +514,8 @@ Cek `pm2 logs`. Kalau `Logged out`, itu bukan crash — itu sinyal harus scan QR
 | Metrik | Nilai |
 |---|---|
 | Total baris JS (tanpa `node_modules`) | ±6.700 |
-| Modul inti `src/lib` | 15 file |
-| Command di `src/commands/main` | 62 |
+| Modul inti `src/lib` | 17 file |
+| Command di `src/commands/main` | 64 |
 | File database JSON | 10 |
 | Tes otomatis | `npm test` |
 | Dependensi runtime | 10 |
@@ -567,6 +571,7 @@ git push origin main
 - **Upstream**: [rickyzakariap/simple-whatsapp-bot](https://github.com/rickyzakariap/simple-whatsapp-bot) — fondasi awal.
 - **Library**: [WhiskeySockets/Baileys](https://github.com/WhiskeySockets/Baileys), [PM2](https://pm2.keymetrics.io), [chokidar](https://github.com/paulmillr/chokidar), [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static), [axios](https://axios-http.com).
 - **Lisensi**: MIT — bebas dipakai, dimodifikasi, dan didistribusikan. Sertakan atribusi aslinya.
+- **Kamus KBBI** (`assets/kbbi.json`): berasal dari [sambungkatabot](https://github.com/syahrularranger/sambungkatabot) (MIT) — dipakai buat validasi jawaban sambung kata. Salinan lisensinya ada di `assets/KBBI-LICENSE.txt`.
 
 ---
 

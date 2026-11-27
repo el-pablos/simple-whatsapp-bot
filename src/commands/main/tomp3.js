@@ -4,31 +4,33 @@ const ffmpeg = require('fluent-ffmpeg');
 const ffmpegPath = require('ffmpeg-static');
 const { downloadMediaMessage } = require('@whiskeysockets/baileys');
 const { getQuotedMessage } = require('../../lib/message');
+const { getOwnMedia } = require('../../lib/media-input');
 
 ffmpeg.setFfmpegPath(ffmpegPath);
 
 module.exports = {
   name: 'tomp3',
   description: 'Convert a video or voice note to MP3 audio',
-  usage: '.tomp3 (reply to video/voice note)',
+  usage: '.tomp3 (kirim video/voice note dengan caption ini atau reply medianya)',
   async execute(sock, msg, args) {
     const chatId = msg.key.remoteJid;
     let tempInput = null;
     let tempOutput = null;
 
     try {
+      const own = getOwnMedia(msg, ['videoMessage', 'audioMessage']);
       const quoted = getQuotedMessage(msg);
-      if (!quoted || (!quoted.message.videoMessage && !quoted.message.audioMessage)) {
-        return sock.sendMessage(chatId, { text: 'Reply to a video or voice note with .tomp3' }, { quoted: msg });
+      const source = own || (quoted ? { key: quoted.key, message: quoted.message } : null);
+      const mediaType = own
+        ? (own.type === 'videoMessage' ? 'video' : 'audio')
+        : quoted?.message.videoMessage ? 'video' : quoted?.message.audioMessage ? 'audio' : null;
+      if (!source || !mediaType) {
+        return sock.sendMessage(chatId, {
+          text: 'Kirim video/voice note dengan caption .tomp3, atau reply medianya.'
+        }, { quoted: msg });
       }
 
-      const mediaType = quoted.message.videoMessage ? 'video' : 'audio';
-      const buffer = await downloadMediaMessage(
-        { key: quoted.key, message: quoted.message },
-        'buffer',
-        {},
-        sock
-      );
+      const buffer = await downloadMediaMessage(source, 'buffer', {}, sock);
       if (!buffer || buffer.length === 0) throw new Error('Empty media');
 
       const tempDir = path.join(__dirname, '../temp');

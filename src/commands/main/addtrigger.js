@@ -1,6 +1,7 @@
 const { isGroup, getSender, isGroupAdmin, isOwner } = require('../../lib/permissions');
 const { getQuotedMessage, getMessageType } = require('../../lib/message');
 const { saveMedia, setTrigger } = require('../../lib/autoresponder');
+const { getOwnMedia } = require('../../lib/media-input');
 const { downloadMediaMessage } = require('@whiskeysockets/baileys');
 
 const MAX_TRIGGER_MEDIA = 25 * 1024 * 1024;
@@ -16,7 +17,7 @@ function mediaKind(type) {
 module.exports = {
   name: 'addtrigger',
   description: 'Add an auto-reply trigger (group admin only)',
-  usage: '.addtrigger <trigger>|<response> OR reply to media with .addtrigger <trigger>',
+  usage: '.addtrigger <trigger>|<response>, reply media, atau kirim media dengan caption .addtrigger <trigger>',
   async execute(sock, msg, args) {
     const chatId = msg.key.remoteJid;
     try {
@@ -37,7 +38,8 @@ module.exports = {
         return sock.sendMessage(chatId, { text: 'Trigger must be 1-100 characters long.' }, { quoted: msg });
       }
 
-      const quoted = getQuotedMessage(msg);
+      const own = getOwnMedia(msg, ['stickerMessage', 'imageMessage', 'videoMessage', 'audioMessage']);
+      const quoted = own ? { key: own.key, message: own.message } : getQuotedMessage(msg);
       if (quoted) {
         const type = getMessageType(quoted.message);
         if (['conversation', 'extendedTextMessage'].includes(type) || !type) {

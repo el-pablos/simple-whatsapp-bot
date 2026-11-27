@@ -4,27 +4,32 @@ const ffmpeg = require('fluent-ffmpeg');
 const ffmpegPath = require('ffmpeg-static');
 const { downloadMediaMessage } = require('@whiskeysockets/baileys');
 const { getQuotedMessage } = require('../../lib/message');
+const { getOwnMedia } = require('../../lib/media-input');
 
 ffmpeg.setFfmpegPath(ffmpegPath);
 
 module.exports = {
   name: 'toimg',
   description: 'Convert a sticker to an image (PNG or JPG)',
-  usage: '.toimg [png|jpg] (reply to sticker)',
+  usage: '.toimg [png|jpg] (reply sticker, atau kirim sticker dengan caption ini) | alias .img',
   async execute(sock, msg, args) {
     const chatId = msg.key.remoteJid;
     let tempInput = null;
     let tempOutput = null;
 
     try {
+      const own = getOwnMedia(msg, ['stickerMessage']);
       const quoted = getQuotedMessage(msg);
-      if (!quoted || !quoted.message.stickerMessage) {
-        return sock.sendMessage(chatId, { text: 'Reply to a sticker with .toimg [png|jpg]' }, { quoted: msg });
+      const sticker = own || (quoted?.message.stickerMessage ? { key: quoted.key, message: quoted.message } : null);
+      if (!sticker) {
+        return sock.sendMessage(chatId, {
+          text: 'Reply sticker dengan .toimg [png|jpg], atau kirim stickernya dengan caption ini.'
+        }, { quoted: msg });
       }
 
       const format = ['jpg', 'jpeg'].includes((args[0] || '').toLowerCase()) ? 'jpg' : 'png';
       const buffer = await downloadMediaMessage(
-        { key: quoted.key, message: quoted.message },
+        sticker,
         'buffer',
         {},
         sock

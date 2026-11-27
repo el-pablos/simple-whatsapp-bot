@@ -1,0 +1,186 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ongbak-games-'));
+const database = require('../src/lib/database');
+database.basePath = dir;
+
+const skata = require('../src/lib/sambung-kata');
+const kbbi = require('../src/lib/kbbi');
+const ww = require('../src/lib/werewolf');
+
+test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+const group = '120363000000001@g.us';
+const other = '120363000000002@g.us';
+const player = (n) => `62811000000${n}@s.whatsapp.net`;
+
+function fakeSock() {
+  const sent = [];
+  return { sent, sendMessage: async (jid, body) => { sent.push({ jid, ...body }); return { key: { id: 'r' } }; } };
+}
+
+test('kbbi: word list loads and validates real words only', () => {
+  assert.ok(kbbi.total > 20000, `kamus terlalu kecil: ${kbbi.total}`);
+  assert.equal(kbbi.isValid('makan'), true);
+  assert.equal(kbbi.isValid('qwertyuiop'), false);
+  assert.equal(kbbi.lastLetter('Makan!'), 'n');
+  assert.match(kbbi.randomWord(), /^[a-z]+$/);
+});
+
+test('sambung kata: lobby, turn order, and answer validation', async () => {
+  const sock = fakeSock();
+  const cmd = require('../src/commands/main/skata');
+  await cmd.execute(sock, { key: { remoteJid: player(1) }, message: { conversation: '.skata' } }, []);
+  assert.match(sock.sent.at(-1).text, /cuma bisa di grup/);
+
+  await cmd.execute(sock, { key: { remoteJid: group, participant: player(1) }, message: { conversation: '.skata' } }, []);
+  assert.match(sock.sent.at(-1).text, /Sambung Kata\* dibuka/);
+  assert.equal(skata.getRoom(group).players.length, 1);
+
+  await cmd.execute(sock, { key: { remoteJid: group, participant: player(2) }, message: { conversation: '.skata' } }, []);
+  assert.equal(skata.getRoom(group).players.length, 2);
+
+  const started = skata.start(group, { turnMs: 5000 });
+  assert.equal(started.ok, true);
+  const room = skata.getRoom(group);
+  const first = room.current;
+  const second = room.players.find(jid => jid !== first);
+
+  const outOfTurn = skata.answer(group, second, 'makan');
+  assert.equal(outOfTurn.consumed, false);
+
+  const wrongPrefix = skata.answer(group, first, 'zzzz');
+  assert.equal(wrongPrefix.consumed, true);
+  assert.equal(wrongPrefix.ok, false);
+
+  const seed = room.word;
+  const next = kbbi.isValid('makan') ? 'makan' : 'makan';
+  const expected = kbbi.lastLetter(seed);
+  const candidate = ['makan', 'nasi', 'ikan', 'buku', 'kuku', 'sapi', 'ibu', 'uang', 'gula', 'api'].find(word => word.startsWith(expected));
+  assert.ok(candidate, `tidak ada kandidat buat huruf ${expected}`);
+
+  const ok = skata.answer(group, first, candidate);
+  assert.equal(ok.ok, true, ok.message);
+  assert.equal(ok.nextPlayer, second);
+  assert.equal(skata.answer(group, second, candidate).message.includes('sudah dipakai'), true);
+  assert.equal(skata.answer(group, second, next) .consumed !== undefined, true);
+  skata.close(group);
+});
+
+test('sambung kata: timeout eliminates the current player and last one wins points', async () => {
+  skata.close(group);
+  skata.open(group, player(1));
+  skata.join(group, player(1));
+  skata.join(group, player(2));
+  skata.join(group, player(3));
+  const started = skata.start(group, { turnMs: 200 });
+  const room = started.room;
+  const first = room.current;
+  const events = [];
+  room.onEnd = event => events.push(event);
+  await delay(260);
+  const after = skata.getRoom(group);
+  assert.ok(after, 'game harus lanjut selama masih ada 2 pemain');
+  assert.equal(after.players.includes(first), false, 'pemain yang kehabisan waktu harus gugur');
+  assert.equal(after.players.length, 2);
+  assert.equal(events[0].reason, 'Waktu habis');
+  await delay(700);
+  assert.equal(skata.getRoom(group), null, 'game selesai setelah tersisa satu pemain');
+  assert.ok(events.some(event => event.winner), 'event pemenang harus terkirim');
+  skata.close(group);
+});
+
+test('werewolf: needs 4 players and assigns the expected role mix', async () => {
+  ww.stop(group);
+  ww.open(group, player(1));
+  ww.join(group, player(1), 'satu');
+  ww.join(group, player(2), 'dua');
+  const tooFew = ww.start(group);
+  assert.equal(tooFew.ok, false);
+  assert.match(tooFew.message, /Minimal 4/);
+
+  ww.join(group, player(3), 'tiga');
+  ww.join(group, player(4), 'empat');
+  const started = ww.start(group, { nightMs: 10000, voteMs: 10000 });
+  assert.equal(started.ok, true);
+  const roles = started.room.players.map(item => item.role).sort();
+  assert.deepEqual(roles, ['doctor', 'seer', 'villager', 'werewolf']);
+  ww.stop(group);
+});
+
+test('werewolf: night kill, doctor save, and vote lynch', async () => {
+  ww.stop(group);
+  ww.open(group, player(1));
+  for (const n of [1, 2, 3, 4]) ww.join(group, player(n), `p${n}`);
+  const started = ww.start(group, { nightMs: 20000, voteMs: 20000 });
+  const room = started.room;
+  const wolf = room.players.find(item => item.role === 'werewolf');
+  const doctor = room.players.find(item => item.role === 'doctor');
+  const villager = room.players.find(item => item.role === 'villager');
+
+  assert.equal(ww.act(group, villager.jid, 'kill', 1).ok, false, 'warga tidak boleh membunuh');
+  const targetIndex = room.players.findIndex(item => item.jid === villager.jid) + 1;
+  assert.equal(ww.act(group, wolf.jid, 'kill', targetIndex).ok, true);
+
+  const saveIndex = room.players.findIndex(item => item.jid === villager.jid) + 1;
+  assert.equal(ww.act(group, doctor.jid, 'save', saveIndex).ok, true);
+
+  const night = ww.resolveNight(group);
+  assert.equal(night.deaths.length, 0, 'dokter yang jaga harus bikin target selamat');
+  assert.equal(villager.alive, true);
+
+  assert.equal(ww.vote(group, player(1), villagerIndex(room, villager)).ok, true);
+  const voteResult = ww.resolveVote(group);
+  assert.equal(voteResult.lynched?.jid, villager.jid);
+  ww.stop(group);
+});
+
+function villagerIndex(room, villager) {
+  return room.players.findIndex(item => item.jid === villager.jid) + 1;
+}
+
+test('werewolf: wolves win when they match the rest, warga win when all wolves die', async () => {
+  const alive = (roles) => ({ key: 'x@g.us', players: roles.map((role, i) => ({ jid: player(i + 1), name: `p${i}`, role, alive: true })) });
+  assert.equal(ww.checkWin(alive(['werewolf', 'villager', 'villager', 'werewolf'])), 'werewolf');
+  assert.equal(ww.checkWin(alive(['werewolf', 'seer', 'villager'])), null);
+  assert.equal(ww.checkWin(alive(['werewolf', 'villager', 'werewolf'])), 'werewolf');
+  assert.equal(ww.checkWin(alive(['seer', 'villager', 'doctor'])), 'warga');
+  assert.equal(ww.checkWin(alive(['werewolf', 'villager', 'seer', 'doctor'])), null);
+});
+
+test('werewolf command: start sends role DMs and lobby join works', async () => {
+  ww.stop(group);
+  const sock = fakeSock();
+  const cmd = require('../src/commands/main/ww');
+  const say = (n, text) => ({ key: { remoteJid: group, participant: player(n) }, message: { conversation: text } });
+
+  await cmd.execute(sock, say(1, '.ww'), []);
+  assert.match(sock.sent.at(-1).text, /Werewolf\* dibuka/);
+  for (const n of [2, 3, 4]) await cmd.execute(sock, say(n, '.ww'), []);
+  assert.equal(ww.getRoom(group).players.length, 4);
+
+  await cmd.execute(sock, say(1, '.ww start'), ['start']);
+  const dms = sock.sent.filter(item => item.jid.endsWith('@s.whatsapp.net') && /Peranmu:/.test(item.text || ''));
+  assert.equal(dms.length, 4, 'setiap pemain harus dapat DM peran');
+  const wolvesDm = dms.filter(item => /Werewolf/.test(item.text));
+  assert.equal(wolvesDm.length, 1);
+  ww.stop(group);
+});
+
+test('skata answers are ignored outside the game and other groups are isolated', async () => {
+  skata.close(group);
+  skata.close(other);
+  skata.open(other, player(1));
+  skata.join(other, player(1));
+  skata.join(other, player(2));
+  skata.start(other, { turnMs: 5000 });
+  const result = skata.answer(group, player(1), 'makan');
+  assert.equal(result.consumed, false);
+  assert.equal(skata.getRoom(other).status, 'play');
+  skata.close(other);
+});

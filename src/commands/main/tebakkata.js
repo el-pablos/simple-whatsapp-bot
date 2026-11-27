@@ -1,4 +1,4 @@
-const words = ['komputer', 'program', 'javascript', 'whatsapp', 'bot', 'modular', 'teknologi', 'internet', 'database', 'aplikasi'];
+const words = ['komputer', 'program', 'javascript', 'whatsapp', 'modular', 'teknologi', 'internet', 'database', 'aplikasi', 'indonesia', 'sarapan', 'jendela', 'kulkas', 'gitar', 'sepeda', 'kelelawar', 'perpustakaan', 'handuk', 'kacamata', 'payung'];
 const games = {};
 const config = require('../../../config');
 const { addPoint } = require('./points');
@@ -33,7 +33,7 @@ module.exports = {
       const word = words[Math.floor(Math.random() * words.length)];
       games[id] = { word, scramble: scramble(word) };
       gameAnswers.register(id, (text, sender) => {
-        if (normalize(text) !== word) return null;
+        if (normalize(text) !== word) return '❌ Salah! Coba lagi.';
         delete games[id];
         gameAnswers.clear(id);
         if (timers[id]) clearTimeout(timers[id]);

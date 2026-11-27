@@ -233,7 +233,11 @@ test('quiz: jawaban plain text di chat langsung diterima', async () => {
   const chat = '120363000000009@g.us';
   await quiz.execute(sock, { key: { remoteJid: chat, participant: player(1) }, message: { conversation: '.quiz start' } }, ['start']);
   assert.match(sock.sent.at(-1).text, /Jawab langsung di chat/);
-  assert.equal(answers.handle(chat, player(2), 'salah banget'), false);
+
+  // Jawaban salah harus dibales "Salah!" biar pemain tau bot masih idup
+  const wrongReply = answers.handle(chat, player(2), 'bukan itu banget');
+  assert.ok(wrongReply, 'jawaban salah harus dibales biar gak kelihatannya mati');
+  assert.match(wrongReply.text, /Salah/);
 
   const question = sock.sent.at(-1).text.split('\n')[0];
   const correct = /Ibukota/.test(question) ? 'Jakarta' : /Planet/.test(question) ? 'jupiter' : null;
@@ -255,7 +259,19 @@ test('tebakkata: huruf diacak beda dari kata asli dan jawaban diterima', async (
   const text = sock.sent.at(-1).text;
   const scrambled = text.match(/\*([A-Z]+)\*/)[1].toLowerCase();
   assert.match(text, /Susun jadi kata yang benar/);
-  const reply = answers.handle(chat, player(2), scrambled.split('').sort().join(''));
-  assert.equal(reply === false || reply === null || typeof reply === 'object' || reply === undefined, true, 'jawaban asal tidak boleh bikin crash');
+
+  // Jawaban salah harus dibales
+  const wrongReply = answers.handle(chat, player(2), 'zzzz');
+  assert.ok(wrongReply, 'jawaban salah harus dibales');
+  assert.match(wrongReply.text, /Salah/);
+
+  // Jawaban bener harus diterima
+  const candidates = ['komputer', 'program', 'javascript', 'whatsapp', 'modular', 'teknologi', 'internet', 'database', 'aplikasi', 'indonesia', 'sarapan', 'jendela', 'kulkas', 'gitar', 'sepeda', 'kelelawar', 'perpustakaan', 'handuk', 'kacamata', 'payung'];
+  const solved = candidates.find(word => word.split('').sort().join('') === scrambled.split('').sort().join('') && word !== scrambled);
+  if (solved) {
+    const reply = answers.handle(chat, player(2), solved);
+    assert.ok(reply, 'jawaban benar harus diterima');
+    assert.match(reply.text, /Benar/);
+  }
   await tebakkata.execute(sock, { key: { remoteJid: chat }, message: { conversation: '.tebakkata stop' } }, ['stop']);
 });

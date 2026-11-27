@@ -32,7 +32,7 @@ module.exports = {
       const q = questions[Math.floor(Math.random() * questions.length)];
       games[id] = q;
       gameAnswers.register(id, (text, sender) => {
-        if (normalize(text) !== normalize(q.a)) return null;
+        if (normalize(text) !== normalize(q.a)) return '❌ Salah! Coba lagi.';
         delete games[id];
         gameAnswers.clear(id);
         if (timers[id]) clearTimeout(timers[id]);

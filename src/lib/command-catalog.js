@@ -20,7 +20,7 @@ const CATEGORIES = [
   },
   {
     title: 'Games',
-    commands: ['quiz', 'tebakangka', 'tebakkata', 'math', 'suit', 'tictactoe']
+    commands: ['quiz', 'tebakangka', 'tebakkata', 'math', 'suit', 'tictactoe', 'skata', 'ww']
   },
   {
     title: 'Group',

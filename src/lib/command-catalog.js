@@ -79,6 +79,7 @@ function getAllMetadata() {
 }
 
 function formatMenu(prefix = '.') {
+  const theme = require('./biblical-theme');
   const metadata = getAllMetadata();
   const included = new Set();
   const lines = [];
@@ -89,11 +90,11 @@ function formatMenu(prefix = '.') {
       .map(name => {
         included.add(name);
         const info = metadata.get(name);
-        return `• ${prefix}${name}${info.description ? ` — ${info.description}` : ''}`;
+        return theme.entry(prefix, name, info.description);
       });
 
     if (entries.length > 0) {
-      lines.push(`*${category.title}*`);
+      lines.push(theme.section(category.title));
       lines.push(...entries);
       lines.push('');
     }
@@ -104,10 +105,10 @@ function formatMenu(prefix = '.') {
     .sort();
 
   if (remaining.length > 0) {
-    lines.push('*Lainnya*');
+    lines.push(theme.section('Lainnya'));
     for (const name of remaining) {
       const info = metadata.get(name);
-      lines.push(`• ${prefix}${name}${info.description ? ` — ${info.description}` : ''}`);
+      lines.push(theme.entry(prefix, name, info.description));
     }
     lines.push('');
   }

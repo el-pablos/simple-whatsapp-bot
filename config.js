@@ -10,12 +10,12 @@ function envList(name) {
 const ownerNumber = String(process.env.OWNER_NUMBER || '').replace(/[^0-9]/g, '');
 
 module.exports = {
-  botName: process.env.BOT_NAME || 'OngBak-Bot',
-  ownerName: process.env.OWNER_NAME || 'Ong-Bak',
+  botName: process.env.BOT_NAME || 'Moonveil',
+  ownerName: process.env.OWNER_NAME || 'Moonveil',
   // Human owner's number. The bot account is also treated as an owner fallback.
   ownerNumber,
   ownerJids: envList('OWNER_JIDS'),
-  ownerGithub: process.env.OWNER_GITHUB || 'rickyzakariap',
+  ownerGithub: process.env.OWNER_GITHUB || 'el-pablos',
   commandPrefix: process.env.COMMAND_PREFIX || '.',
   sessionName: process.env.SESSION_NAME || 'session',
   timezone: process.env.TIMEZONE || 'Asia/Jakarta',

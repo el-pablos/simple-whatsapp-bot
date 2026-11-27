@@ -3,7 +3,7 @@
 module.exports = {
   apps: [
     {
-      name: 'ongbak-bot',
+      name: 'moonveil-bot',
       script: 'index.js',
       cwd: __dirname,
       // Node 24 wajib, jangan ikut node sistem (bisa v12 yang gak support Baileys).

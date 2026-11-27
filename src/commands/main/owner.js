@@ -1,4 +1,5 @@
 const config = require('../../../config');
+const theme = require('../../lib/biblical-theme');
 
 module.exports = {
   name: 'owner',
@@ -6,15 +7,20 @@ module.exports = {
   async execute(sock, msg, args) {
     const number = config.ownerNumber
       ? `wa.me/${config.ownerNumber}`
-      : 'Not configured (set OWNER_NUMBER in .env)';
+      : 'Belum diatur (set OWNER_NUMBER di .env)';
 
-    const info = `*🤖 Bot Owner Information*
+    const info = [
+      theme.banner(),
+      '',
+      theme.section('Pemilik Bot'),
+      theme.entry('', '📱 Nomor', number),
+      theme.entry('', '👤 Nama', config.ownerName),
+      theme.entry('', '🌐 GitHub', `github.com/${config.ownerGithub}`),
+      '',
+      theme.verse(`_Dibuat dengan ${theme.CROSS} oleh ${config.ownerName}_`),
+      theme.footer()
+    ].join('\n');
 
-📱 Number: ${number}
-👤 Name: ${config.ownerName}
-🌐 GitHub: github.com/${config.ownerGithub}
-
-_Bot created with ❤️ by ${config.ownerName}_`;
     await sock.sendMessage(msg.key.remoteJid, { text: info }, { quoted: msg });
   }
 };

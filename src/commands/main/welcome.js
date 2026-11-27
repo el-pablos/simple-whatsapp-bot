@@ -38,7 +38,7 @@ module.exports = {
     const chatId = msg.key.remoteJid;
     try {
       if (!isGroup(chatId)) {
-        return sock.sendMessage(chatId, { text: 'This command can only be used in groups.' }, { quoted: msg });
+        return sock.sendMessage(chatId, { text: 'Command ini cuma bisa di grup.' }, { quoted: msg });
       }
 
       const cmd = args[0]?.toLowerCase();

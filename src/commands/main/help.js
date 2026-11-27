@@ -1,5 +1,6 @@
 const config = require('../../../config');
 const { getCommandMetadata, listCommandNames } = require('../../lib/command-catalog');
+const theme = require('../../lib/biblical-theme');
 
 module.exports = {
   name: 'help',
@@ -11,13 +12,16 @@ module.exports = {
 
     if (!args.length) {
       const commands = listCommandNames().filter(name => name !== 'utils');
-      const helpMsg = `*🆘 ${config.botName} Help*
-
-Type *${prefix}help <command>* for details.
-Type *${prefix}menu* for the categorized command list.
-
-*Commands (${commands.length}):*
-${commands.map(name => `${prefix}${name}`).join(', ')}`;
+      const helpMsg = [
+        theme.banner(),
+        '',
+        theme.verse(`Ketik *${prefix}help <command>* buat detail.`),
+        theme.verse(`Ketik *${prefix}menu* buat daftar command.`),
+        '',
+        theme.section(`Commands (${commands.length})`),
+        theme.verse(commands.map(name => `${prefix}${name}`).join(', ')),
+        theme.footer()
+      ].join('\n');
 
       return sock.sendMessage(jid, { text: helpMsg }, { quoted: msg });
     }
@@ -25,12 +29,15 @@ ${commands.map(name => `${prefix}${name}`).join(', ')}`;
     const cmdName = String(args[0] || '').toLowerCase();
     const command = getCommandMetadata(cmdName);
     if (!command) {
-      return sock.sendMessage(jid, { text: `No help found for *${cmdName}*.` }, { quoted: msg });
+      return sock.sendMessage(jid, { text: `Tidak ada bantuan untuk *${cmdName}*.` }, { quoted: msg });
     }
 
-    let helpText = `*Command: ${prefix}${cmdName}*\n`;
-    if (command.description) helpText += `_${command.description}_\n`;
-    if (command.usage) helpText += `\n*Usage:*\n${command.usage}\n`;
+    const helpText = [
+      theme.header(`Command: ${prefix}${cmdName}`),
+      command.description ? theme.verse(command.description) : '',
+      command.usage ? `\n${theme.section('Penggunaan')}\n${theme.verse(command.usage)}` : '',
+      theme.footer()
+    ].filter(Boolean).join('\n');
 
     return sock.sendMessage(jid, { text: helpText }, { quoted: msg });
   }

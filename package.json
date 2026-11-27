@@ -1,7 +1,7 @@
 {
-  "name": "ongbak-bot",
-  "version": "1.1.0",
-  "description": "WhatsApp Bot inspired by Knight-Bot, powered by Baileys.",
+  "name": "moonveil-bot",
+  "version": "2.0.0",
+  "description": "Moonveil — WhatsApp Bot MD dengan style biblical, game grup, admin tools, dan downloader.",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
@@ -11,9 +11,11 @@
   "keywords": [
     "whatsapp-bot",
     "baileys",
-    "ongbak-bot"
+    "moonveil",
+    "whatsapp-md",
+    "biblical"
   ],
-  "author": "Ong-Bak",
+  "author": "Moonveil",
   "license": "MIT",
   "engines": {
     "node": ">=20.0.0"

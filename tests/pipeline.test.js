@@ -311,7 +311,7 @@ test('command loader: utils.js bukan command yang bisa dipanggil user', async ()
 test('ecosystem.config.js: PM2 config valid dan aman', () => {
   const cfg = require('../ecosystem.config.js');
   const app = cfg.apps[0];
-  assert.strictEqual(app.name, 'ongbak-bot');
+  assert.strictEqual(app.name, 'moonveil-bot');
   assert.ok(app.interpreter.includes('node'), 'harus set interpreter node spesifik');
   assert.ok(app.max_memory_restart, 'harus ada batas memori');
   assert.deepStrictEqual(app.stop_exit_codes, [0], 'exit 0 = stop normal (logout), jangan restart');

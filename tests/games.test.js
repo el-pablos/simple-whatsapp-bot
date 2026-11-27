@@ -59,16 +59,20 @@ test('sambung kata: lobby, turn order, and answer validation', async () => {
   assert.equal(wrongPrefix.ok, false);
 
   const seed = room.word;
-  const next = kbbi.isValid('makan') ? 'makan' : 'makan';
   const expected = kbbi.lastLetter(seed);
-  const candidate = ['makan', 'nasi', 'ikan', 'buku', 'kuku', 'sapi', 'ibu', 'uang', 'gula', 'api', 'lobak', 'lobi', 'limas', 'lilin', 'lampu'].find(word => word.startsWith(expected));
+  // Cari kata di KBBI yang diawali huruf terakhir kata pembuka, bukan hardcode.
+  const KBBI = require('../assets/kbbi.json');
+  const candidate = KBBI.find(word => word.startsWith(expected) && word !== seed && kbbi.isValid(word));
   assert.ok(candidate, `tidak ada kandidat buat huruf ${expected}`);
 
   const ok = skata.answer(group, first, candidate);
   assert.equal(ok.ok, true, ok.message);
   assert.equal(ok.nextPlayer, second);
   assert.equal(skata.answer(group, second, candidate).message.includes('sudah dipakai'), true);
-  assert.equal(skata.answer(group, second, next) .consumed !== undefined, true);
+  const secondExpected = kbbi.lastLetter(candidate);
+  const secondCandidate = KBBI.find(word => word.startsWith(secondExpected) && word !== candidate && !room.used.has(word));
+  assert.ok(secondCandidate, `tidak ada kandidat lanjutan buat huruf ${secondExpected}`);
+  assert.equal(skata.answer(group, second, secondCandidate).consumed !== undefined, true);
   skata.close(group);
 });
 
@@ -274,4 +278,51 @@ test('tebakkata: huruf diacak beda dari kata asli dan jawaban diterima', async (
     assert.match(reply.text, /Benar/);
   }
   await tebakkata.execute(sock, { key: { remoteJid: chat }, message: { conversation: '.tebakkata stop' } }, ['stop']);
+});
+
+test('tebakangka: jawaban plain text di chat diterima dan kasih feedback', async () => {
+  const sock = fakeSock();
+  const tebakangka = require('../src/commands/main/tebakangka');
+  const answers = require('../src/lib/game-answers');
+  const chat = '120363000000011@g.us';
+  await tebakangka.execute(sock, { key: { remoteJid: chat, participant: player(1) }, message: { conversation: '.tebakangka start' } }, ['start']);
+  assert.match(sock.sent.at(-1).text, /Jawab langsung di chat/);
+
+  // Jawaban non-angka harus dibales
+  const nonNum = answers.handle(chat, player(2), 'bukan angka');
+  assert.ok(nonNum, 'input non-angka harus dibales');
+  assert.match(nonNum.text, /1 sampai 100/);
+
+  // Tebak via plain text — harus dapet feedback terlalu kecil/besar
+  const tooSmall = answers.handle(chat, player(2), '1');
+  assert.ok(tooSmall, 'jawaban salah harus dibales');
+  assert.match(tooSmall.text, /kecil|besar/);
+
+  await tebakangka.execute(sock, { key: { remoteJid: chat }, message: { conversation: '.tebakangka stop' } }, ['stop']);
+});
+
+test('math: jawaban plain text di chat diterima dan kasih feedback', async () => {
+  const sock = fakeSock();
+  const math = require('../src/commands/main/math');
+  const answers = require('../src/lib/game-answers');
+  const chat = '120363000000012@g.us';
+  await math.execute(sock, { key: { remoteJid: chat, participant: player(1) }, message: { conversation: '.math start' } }, ['start']);
+  assert.match(sock.sent.at(-1).text, /Jawab langsung di chat/);
+
+  // Jawaban salah harus dibales
+  const wrong = answers.handle(chat, player(2), '99999');
+  assert.ok(wrong, 'jawaban salah harus dibales');
+  assert.match(wrong.text, /Salah/);
+
+  // Jawaban benar harus diterima
+  const soal = sock.sent.at(-1).text.match(/(\d+) ([+\-*]) (\d+)/);
+  if (soal) {
+    const a = parseInt(soal[1]), b = parseInt(soal[3]);
+    const correct = soal[2] === '+' ? a + b : soal[2] === '-' ? a - b : a * b;
+    const reply = answers.handle(chat, player(2), String(correct));
+    assert.ok(reply, 'jawaban benar harus diterima');
+    assert.match(reply.text, /Benar/);
+    assert.equal(answers.handle(chat, player(2), String(correct)), false, 'sesi harus tutup setelah benar');
+  }
+  await math.execute(sock, { key: { remoteJid: chat }, message: { conversation: '.math stop' } }, ['stop']);
 });

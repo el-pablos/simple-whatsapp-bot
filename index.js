@@ -24,6 +24,7 @@ const connectionHealth = require('./src/lib/connection-health');
 const { getMessageText } = require('./src/lib/message');
 const { getSender, mentionJid } = require('./src/lib/permissions');
 const { getDateParts } = require('./src/lib/time');
+const aliases = require('./src/lib/command-aliases');
 const groupActivity = require('./src/lib/group-activity');
 const { hasLinkedSession, pairingOptions, createPairingHandler } = require('./src/lib/pairing');
 
@@ -376,7 +377,7 @@ async function handleMessage(sock, msg, type) {
     if (!isCommand) return;
 
     const args = body.slice(config.commandPrefix.length).trim().split(/\s+/).filter(Boolean);
-    const command = args.shift()?.toLowerCase();
+    const command = aliases.resolve(args.shift());
     if (!command || !commandLoader.hasCommand(command)) return;
 
     console.log('COMMAND TRIGGERED:', command, args);

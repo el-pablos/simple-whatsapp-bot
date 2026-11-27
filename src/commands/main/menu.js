@@ -8,14 +8,14 @@ module.exports = {
   usage: '.menu',
   async execute(sock, msg, args) {
     const menu = [
-      theme.banner(),
+      theme.banner('menu'),
       '',
-      theme.verse(`Timezone: ${config.timezone}`),
+      theme.verseText(`Timezone: ${config.timezone}`),
       '',
       formatMenu(config.commandPrefix),
       '',
       theme.divider(),
-      theme.verse(`Ketik *${config.commandPrefix}help <command>* buat detail.`),
+      theme.verseText(`Ketik *${config.commandPrefix}help <command>* buat detail.`),
       theme.footer()
     ].join('\n');
 

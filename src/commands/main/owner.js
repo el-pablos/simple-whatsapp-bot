@@ -10,14 +10,15 @@ module.exports = {
       : 'Belum diatur (set OWNER_NUMBER di .env)';
 
     const info = [
-      theme.banner(),
+      theme.banner('owner'),
       '',
       theme.section('Pemilik Bot'),
       theme.entry('', '📱 Nomor', number),
       theme.entry('', '👤 Nama', config.ownerName),
       theme.entry('', '🌐 GitHub', `github.com/${config.ownerGithub}`),
       '',
-      theme.verse(`_Dibuat dengan ${theme.CROSS} oleh ${config.ownerName}_`),
+      theme.verseText(`_Dibuat dengan ${theme.CROSS} oleh ${config.ownerName}_`),
+      theme.benediction(),
       theme.footer()
     ].join('\n');
 

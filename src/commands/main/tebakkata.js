@@ -23,6 +23,12 @@ module.exports = {
   usage: '.tebakkata start | jawab langsung di chat',
   async execute(sock, msg, args) {
     const id = msg.key.remoteJid;
+    if (args[0] === 'stop') {
+      delete games[id];
+      gameAnswers.clear(id);
+      if (timers[id]) clearTimeout(timers[id]);
+      return sock.sendMessage(id, { text: 'Tebak kata dibatalkan.' }, { quoted: msg });
+    }
     if (!games[id] || args[0] === 'start') {
       const word = words[Math.floor(Math.random() * words.length)];
       games[id] = { word, scramble: scramble(word) };

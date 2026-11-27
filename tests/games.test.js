@@ -61,7 +61,7 @@ test('sambung kata: lobby, turn order, and answer validation', async () => {
   const seed = room.word;
   const next = kbbi.isValid('makan') ? 'makan' : 'makan';
   const expected = kbbi.lastLetter(seed);
-  const candidate = ['makan', 'nasi', 'ikan', 'buku', 'kuku', 'sapi', 'ibu', 'uang', 'gula', 'api'].find(word => word.startsWith(expected));
+  const candidate = ['makan', 'nasi', 'ikan', 'buku', 'kuku', 'sapi', 'ibu', 'uang', 'gula', 'api', 'lobak', 'lobi', 'limas', 'lilin', 'lampu'].find(word => word.startsWith(expected));
   assert.ok(candidate, `tidak ada kandidat buat huruf ${expected}`);
 
   const ok = skata.answer(group, first, candidate);
@@ -243,7 +243,7 @@ test('quiz: jawaban plain text di chat langsung diterima', async () => {
     assert.match(reply.text, /Benar!/);
     assert.equal(answers.handle(chat, player(2), correct), false, 'sesi harus ditutup setelah benar');
   }
-  quiz.execute(sock, { key: { remoteJid: chat }, message: { conversation: '.quiz stop' } }, ['stop']).catch(() => {});
+  await quiz.execute(sock, { key: { remoteJid: chat }, message: { conversation: '.quiz stop' } }, ['stop']);
 });
 
 test('tebakkata: huruf diacak beda dari kata asli dan jawaban diterima', async () => {
@@ -257,4 +257,5 @@ test('tebakkata: huruf diacak beda dari kata asli dan jawaban diterima', async (
   assert.match(text, /Susun jadi kata yang benar/);
   const reply = answers.handle(chat, player(2), scrambled.split('').sort().join(''));
   assert.equal(reply === false || reply === null || typeof reply === 'object' || reply === undefined, true, 'jawaban asal tidak boleh bikin crash');
+  await tebakkata.execute(sock, { key: { remoteJid: chat }, message: { conversation: '.tebakkata stop' } }, ['stop']);
 });

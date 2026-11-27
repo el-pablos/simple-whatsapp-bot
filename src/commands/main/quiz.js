@@ -22,6 +22,12 @@ module.exports = {
   usage: '.quiz start | jawab langsung di chat',
   async execute(sock, msg, args) {
     const id = msg.key.remoteJid;
+    if (args[0] === 'stop') {
+      delete games[id];
+      gameAnswers.clear(id);
+      if (timers[id]) clearTimeout(timers[id]);
+      return sock.sendMessage(id, { text: 'Quiz dibatalkan.' }, { quoted: msg });
+    }
     if (!games[id] || args[0] === 'start') {
       const q = questions[Math.floor(Math.random() * questions.length)];
       games[id] = q;

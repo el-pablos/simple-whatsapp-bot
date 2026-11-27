@@ -25,6 +25,7 @@ const { getMessageText } = require('./src/lib/message');
 const { getSender, mentionJid } = require('./src/lib/permissions');
 const { getDateParts } = require('./src/lib/time');
 const aliases = require('./src/lib/command-aliases');
+const sambungKata = require('./src/lib/sambung-kata');
 const groupActivity = require('./src/lib/group-activity');
 const { hasLinkedSession, pairingOptions, createPairingHandler } = require('./src/lib/pairing');
 
@@ -357,6 +358,21 @@ async function handleMessage(sock, msg, type) {
     // Passive points are only awarded for normal chat messages, not commands.
     if (!isCommand) {
       await addPoint(jid, sender, 1);
+    }
+
+    if (!isCommand && jid.endsWith('@g.us') && body.trim()) {
+      const game = sambungKata.answer(jid, sender, body);
+      if (game.consumed) {
+        if (game.ok) {
+          await sock.sendMessage(jid, {
+            text: `✅ @${sender.split('@')[0]} → *${game.word.toUpperCase()}*\nLanjut huruf *${game.next.toUpperCase()}*, giliran @${game.nextPlayer.split('@')[0]}`,
+            mentions: [sender, game.nextPlayer]
+          }, { quoted: msg });
+        } else {
+          await sock.sendMessage(jid, { text: game.message }, { quoted: msg });
+        }
+        return;
+      }
     }
 
     if (!isCommand && body.trim()) {

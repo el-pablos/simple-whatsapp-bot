@@ -3,7 +3,11 @@ const ALIASES = {
   s: 'sticker',
   stiker: 'sticker',
   img: 'toimg',
-  audio: 'tomp3'
+  audio: 'tomp3',
+  sk: 'skata',
+  sambungkata: 'skata',
+  werewolf: 'ww',
+  wwgc: 'ww'
 };
 
 function resolve(name) {

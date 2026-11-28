@@ -15,7 +15,6 @@ module.exports = {
       return sock.sendMessage(jid, { text: 'Command ini cuma buat owner.' }, { quoted: msg });
     }
 
-    // Ambil group ID dari mention atau argumen pertama
     let groupId = null;
     let pkgArg = null;
 
@@ -23,7 +22,6 @@ module.exports = {
       groupId = msg.message.extendedTextMessage.contextInfo.mentionedJid[0];
       pkgArg = args.find(a => !a.includes('@'));
     } else {
-      // Cari argumen yang mengandung @g.us
       const gArg = args.find(a => a.includes('@g.us'));
       if (gArg) { groupId = gArg; pkgArg = args.find(a => a !== gArg); }
       else { groupId = jid.endsWith('@g.us') ? jid : null; pkgArg = args[0]; }
@@ -41,23 +39,22 @@ module.exports = {
     const entry = await sewa.add(groupId, pkg.days);
     const days = sewa.daysLeft(entry);
 
-    // Notifikasi ke grup yang disewa
     await sock.sendMessage(groupId, {
       text: [
-        theme.banner('welcome'),
+        theme.banner(),
         '',
         theme.section('Sewa Aktif'),
-        theme.entry('', '📦 Paket', pkg.label),
-        theme.entry('', '⏳ Berakhir', `${days} hari lagi (${new Date(entry.expired).toLocaleDateString('id-ID', { timeZone: config.timezone })})`),
-        theme.entry('', '🤖 Bot', config.botName),
+        theme.entry('', `📦 Paket — ${pkg.label}`),
+        theme.entry('', `⏳ Berakhir — ${days} hari lagi (${new Date(entry.expired).toLocaleDateString('id-ID', { timeZone: config.timezone })})`),
+        theme.entry('', `🤖 Bot — ${config.botName}`),
+        theme.sectionClose(),
         '',
-        theme.verseText('_Terima kasih telah menyewa. Semoga grupmu makin ramai._'),
-        theme.benediction(),
+        '_Terima kasih telah menyewa. Semoga grupmu makin ramai._',
+        '',
         theme.footer()
       ].join('\n')
     }).catch(() => {});
 
-    // Konfirmasi ke owner
     return sock.sendMessage(jid, {
       text: `✅ Sewa aktif: ${groupId}\nPaket: ${pkg.label} (Rp ${pkg.price.toLocaleString('id-ID')})\nBerakhir dalam ${days} hari.`
     }, { quoted: msg });

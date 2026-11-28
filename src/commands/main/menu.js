@@ -7,15 +7,14 @@ module.exports = {
   description: 'Show the command list',
   usage: '.menu',
   async execute(sock, msg, args) {
+    const sender = msg.key.participant || msg.key.remoteJid;
+    const senderName = sender.split('@')[0];
     const menu = [
-      theme.banner('menu'),
-      '',
-      theme.verseText(`Timezone: ${config.timezone}`),
+      theme.banner(),
+      theme.userInfo(senderName, senderName),
       '',
       formatMenu(config.commandPrefix),
       '',
-      theme.divider(),
-      theme.verseText(`Ketik *${config.commandPrefix}help <command>* buat detail.`),
       theme.footer()
     ].join('\n');
 

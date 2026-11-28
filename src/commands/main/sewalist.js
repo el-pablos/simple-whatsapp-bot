@@ -19,7 +19,6 @@ module.exports = {
       return sock.sendMessage(jid, { text: 'Belum ada grup yang nyewa.' }, { quoted: msg });
     }
 
-    const now = Date.now();
     const lines = all.map((item, i) => {
       const days = sewa.daysLeft(item);
       const status = sewa.isActive(item) ? `✅ ${days} hari lagi` : '❌ expired';
@@ -28,10 +27,11 @@ module.exports = {
 
     return sock.sendMessage(jid, {
       text: [
-        theme.banner('owner'),
+        theme.banner(),
         '',
         theme.section('Daftar Sewa'),
         lines.join('\n'),
+        theme.sectionClose(),
         '',
         theme.footer()
       ].join('\n')

@@ -19,29 +19,32 @@ module.exports = {
       const days = sewa.daysLeft(entry);
       return sock.sendMessage(jid, {
         text: [
-          theme.banner('guide'),
+          theme.banner(),
           '',
           theme.section('Status Sewa'),
-          theme.entry('', '⏳ Sisa waktu', `${days} hari`),
-          theme.entry('', '📅 Berakhir', new Date(entry.expired).toLocaleDateString('id-ID', { timeZone: config.timezone })),
+          theme.entry('', `⏳ Sisa waktu — ${days} hari`),
+          theme.entry('', `📅 Berakhir — ${new Date(entry.expired).toLocaleDateString('id-ID', { timeZone: config.timezone })}`),
+          theme.sectionClose(),
+          '',
           theme.footer()
         ].join('\n')
       }, { quoted: msg });
     }
 
     const info = [
-      theme.banner('guide'),
+      theme.banner(),
       '',
       theme.section('Sewa Bot Moonveil'),
-      '',
-      theme.verseText('_Sewa bot buat grupmu, bayar sekali, bot jalan sesuai paket._'),
+      '_Sewa bot buat grupmu, bayar sekali, bot jalan sesuai paket._',
       '',
       theme.section('Paket'),
       sewa.formatPrice(),
+      theme.sectionClose(),
       '',
-      theme.divider(),
-      theme.verseText(`Cara sewa: hubungi owner di *.owner*, kirim bukti bayar, owner aktifkan paket.`),
-      theme.verseText(`Cek status: *.sewa cek*`),
+      `Cara sewa: hubungi owner di *.owner*, kirim bukti bayar, owner aktifkan paket.`,
+      `Cek status: *.sewa cek*`,
+      `Dapatkan ID grup: *.groupid* (admin only)`,
+      '',
       theme.footer()
     ].join('\n');
 

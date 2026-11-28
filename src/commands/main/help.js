@@ -13,13 +13,15 @@ module.exports = {
     if (!args.length) {
       const commands = listCommandNames().filter(name => name !== 'utils');
       const helpMsg = [
-        theme.banner('help'),
+        theme.banner(),
         '',
-        theme.verseText(`Ketik *${prefix}help <command>* buat detail.`),
-        theme.verseText(`Ketik *${prefix}menu* buat daftar command.`),
+        `Ketik *${prefix}help <command>* buat detail.`,
+        `Ketik *${prefix}menu* buat daftar command.`,
         '',
         theme.section(`Commands (${commands.length})`),
-        theme.verseText(commands.map(name => `${prefix}${name}`).join(', ')),
+        commands.map(name => theme.entry(prefix, name)).join('\n'),
+        theme.sectionClose(),
+        '',
         theme.footer()
       ].join('\n');
 
@@ -34,8 +36,9 @@ module.exports = {
 
     const helpText = [
       theme.header(`Command: ${prefix}${cmdName}`),
-      command.description ? theme.verseText(command.description) : '',
-      command.usage ? `\n${theme.section('Penggunaan')}\n${theme.verseText(command.usage)}` : '',
+      command.description ? `_${command.description}_` : '',
+      command.usage ? `\n*Penggunaan:*\n${command.usage}` : '',
+      '',
       theme.footer()
     ].filter(Boolean).join('\n');
 

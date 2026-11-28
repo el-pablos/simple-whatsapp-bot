@@ -13,7 +13,6 @@ module.exports = {
       return sock.sendMessage(jid, { text: 'Command ini cuma bisa di grup.' }, { quoted: msg });
     }
 
-    // Wajib admin grup atau owner bot
     if (!(await isOwnerOrGroupAdmin(sock, msg, jid))) {
       return sock.sendMessage(jid, { text: 'Command ini cuma buat admin grup atau owner bot.' }, { quoted: msg });
     }
@@ -26,22 +25,24 @@ module.exports = {
       : ['  (Owner belum diatur. Set OWNER_NUMBER di .env)'];
 
     const text = [
-      theme.banner('guide'),
+      theme.banner(),
       '',
       theme.section('ID Grup'),
-      theme.entry('', '🆔 Group ID', groupId),
+      theme.entry('', `🆔 Group ID — ${groupId}`),
+      theme.sectionClose(),
       '',
       theme.section('Cara Sewa'),
-      theme.verseText('1. Salin ID grup di atas.'),
-      theme.verseText('2. Kirim ke salah satu owner bot di bawah ini:'),
+      '1. Salin ID grup di atas.',
+      '2. Kirim ke salah satu owner bot di bawah ini:',
       '',
       ownerLines.join('\n'),
       '',
-      theme.verseText('3. Owner akan aktifkan paket sewa buat grupmu.'),
-      theme.verseText(`4. Cek status sewa pakai *.sewa cek*`),
+      '3. Owner akan aktifkan paket sewa buat grupmu.',
+      '4. Cek status sewa pakai *.sewa cek*',
+      theme.sectionClose(),
       '',
-      theme.divider(),
-      theme.verseText(`_Atau owner bisa langsung: *.sewaadd ${groupId} <paket>*_`),
+      `_Atau owner bisa langsung: *.sewaadd ${groupId} <paket>*_`,
+      '',
       theme.footer()
     ].join('\n');
 

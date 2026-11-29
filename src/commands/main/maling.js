@@ -1,0 +1,47 @@
+const rpg = require('../../lib/rpg-engine');
+const { getSender, getTargetJid } = require('../../lib/permissions');
+
+const STEAL_COOLDOWN_HOURS = 6;
+const MAX_STEAL = 50; // batas maksimal kerugian korban
+const STEAL_FAIL_CHANCE = 0.4;
+
+module.exports = {
+  name: 'maling',
+  description: 'Curi Mooncoin dari pemain lain (simulasi, opt-in, ada batas)',
+  usage: '.maling @user',
+  async execute(sock, msg, args) {
+    const jid = msg.key.remoteJid;
+    const sender = getSender(msg);
+    const target = getTargetJid(msg);
+    if (!target) return sock.sendMessage(jid, { text: 'Tag target yang mau dicuri.' }, { quoted: msg });
+    if (target === sender) return sock.sendMessage(jid, { text: 'Gak bisa curi dari diri sendiri.' }, { quoted: msg });
+
+    const player = await rpg.getPlayer(sender);
+    if (!player) return sock.sendMessage(jid, { text: 'Kamu belum terdaftar. Ketik *.rpgdaftar* dulu.' }, { quoted: msg });
+    if (rpg.isOnCooldown(player, 'maling')) return sock.sendMessage(jid, { text: `⏳ Tunggu ${rpg.formatTime(rpg.cooldownLeft(player, 'maling'))} lagi.` }, { quoted: msg });
+    if (player.level < 3) return sock.sendMessage(jid, { text: 'Butuh minimal level 3 buat maling.' }, { quoted: msg });
+
+    const victim = await rpg.getPlayer(target);
+    if (!victim) return sock.sendMessage(jid, { text: 'Target belum terdaftar.' }, { quoted: msg });
+    if (victim.money < 10) return sock.sendMessage(jid, { text: 'Target gak punya MC cukup buat dicuri.' }, { quoted: msg });
+
+    rpg.setCooldown(player, 'maling');
+    if (Math.random() < STEAL_FAIL_CHANCE) {
+      player.stats.steal++;
+      await rpg.updatePlayer(sender, player);
+      return sock.sendMessage(jid, { text: `🥷 Kamu gagal nyolong dari @${target.split('@')[0]}. Ketahuan!`, mentions: [target] }, { quoted: msg });
+    }
+
+    const stolen = Math.min(MAX_STEAL, Math.floor(Math.random() * 30) + 10, victim.money);
+    player.money += stolen;
+    victim.money -= stolen;
+    player.stats.steal++;
+    await rpg.updatePlayer(sender, player);
+    await rpg.updatePlayer(target, victim);
+
+    return sock.sendMessage(jid, {
+      text: `🥷 Kamu berhasil nyolong ${stolen} MC dari @${target.split('@')[0]}! (simulasi RPG, batas ${MAX_STEAL} MC)`,
+      mentions: [target]
+    }, { quoted: msg });
+  }
+};

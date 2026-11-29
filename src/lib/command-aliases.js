@@ -8,7 +8,17 @@ const ALIASES = {
   sambungkata: 'skata',
   werewolf: 'ww',
   wwgc: 'ww',
-  sewacek: 'sewa'
+  sewacek: 'sewa',
+  inv: 'inventory',
+  tas: 'inventory',
+  me: 'profile',
+  rpgprofile: 'profile',
+  rpglb: 'rpgleaderboard',
+  claimrpg: 'dailyrpg',
+  clmrpg: 'dailyrpg',
+  kirimmc: 'transfer',
+  bayar: 'transfer',
+  f100: 'family100'
 };
 
 function resolve(name) {

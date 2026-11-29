@@ -29,6 +29,14 @@ const CATEGORIES = [
   {
     title: 'Admin',
     commands: ['addtrigger', 'deltrigger', 'listtriggers', 'autoresponder', 'broadcast', 'performance', 'sewa', 'sewaadd', 'sewalist']
+  },
+  {
+    title: 'RPG',
+    commands: ['rpg', 'rpgdaftar', 'nebang', 'mulung', 'mining', 'mancing', 'berburu', 'inventory', 'jual', 'beli', 'toko', 'bank', 'transfer', 'job', 'kerja', 'heal', 'adventure', 'dungeon', 'profile', 'rpgleaderboard', 'maling', 'dailyrpg']
+  },
+  {
+    title: 'Games+',
+    commands: ['family100', 'caklontong', 'tebakgambar', 'tebakbendera', 'tebakhewan', 'siapaaku', 'tekateki', 'hangman', 'tod', 'tebakbom', 'tebakanime', 'tebaklagu', 'suitpvp']
   }
 ];
 

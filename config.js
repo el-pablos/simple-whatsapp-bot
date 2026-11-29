@@ -32,7 +32,8 @@ module.exports = {
     polls: 'polls.json',
     portfolio: 'portfolio.json',
     warnings: 'warnings.json',
-    sewa: 'sewa.json'
+    sewa: 'sewa.json',
+    rpgUser: 'rpg-user.json'
   },
 
   // Background polling intervals (in milliseconds)

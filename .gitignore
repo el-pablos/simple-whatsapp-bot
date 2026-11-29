@@ -65,3 +65,4 @@ logs/pm2-error.log
 logs/pm2-out.log
 pm2-*.log
 sewa.json
+rpg-user.json

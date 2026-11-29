@@ -23,7 +23,7 @@ module.exports = {
       return sock.sendMessage(jid, { text: `🎰 ${display}\n🎉 JACKPOT! 3 sama! (+${payout} poin)` }, { quoted: msg });
     }
     if (reels[0] === reels[1] || reels[1] === reels[2] || reels[0] === reels[2]) {
-      addPoint(jid, sender, 1).catch(() => {});
+      addPoint(jid, sender, 0, { outcome: 'loss', txId: `slot-${jid}-${msg.key.id}` }).catch(() => {});
       return sock.sendMessage(jid, { text: `🎰 ${display}\n✅ Dua sama! (+1 poin)` }, { quoted: msg });
     }
     return sock.sendMessage(jid, { text: `🎰 ${display}\n💀 Gak ada yang sama. Coba lagi!` }, { quoted: msg });

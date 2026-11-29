@@ -15,6 +15,7 @@ module.exports = {
       addPoint(jid, getSender(msg), 3, { outcome: 'win', txId: `casino-${jid}-${msg.key.id}` }).catch(() => {});
       return sock.sendMessage(jid, { text: `🎲 Dadu: ${dice} (${result})\n🎉 Kamu menang! (+3 poin)` }, { quoted: msg });
     }
+    addPoint(jid, getSender(msg), 0, { outcome: 'loss', txId: `casino-${jid}-${msg.key.id}` }).catch(() => {});
     return sock.sendMessage(jid, { text: `🎲 Dadu: ${dice} (${result})\n💀 Kamu kalah!` }, { quoted: msg });
   }
 };

@@ -1,5 +1,6 @@
 const choices = ['batu', 'gunting', 'kertas'];
 const { addPoint } = require('./points');
+const { getSender } = require('../../lib/permissions');
 
 module.exports = {
   name: 'suit',
@@ -10,18 +11,22 @@ module.exports = {
     if (!choices.includes(user)) {
       return sock.sendMessage(msg.key.remoteJid, { text: 'Pilih: batu, gunting, atau kertas.' }, { quoted: msg });
     }
-    const bot = choices[Math.floor(Math.random() * 3)];
-    let result = '';
-    if (user === bot) result = 'Seri!';
+    const botChoice = choices[Math.floor(Math.random() * 3)];
+    const sender = getSender(msg) || msg.key.participant || msg.key.remoteJid;
+    let result, outcome;
+    if (user === botChoice) { result = 'Seri!'; outcome = 'draw'; }
     else if (
-      (user === 'batu' && bot === 'gunting') ||
-      (user === 'gunting' && bot === 'kertas') ||
-      (user === 'kertas' && bot === 'batu')
+      (user === 'batu' && botChoice === 'gunting') ||
+      (user === 'gunting' && botChoice === 'kertas') ||
+      (user === 'kertas' && botChoice === 'batu')
     ) {
-      await addPoint(msg.key.remoteJid, msg.key.participant || msg.key.remoteJid, 2, { outcome: 'win', txId: `suit-${msg.key.id}` });
+      await addPoint(msg.key.remoteJid, sender, 2, { outcome: 'win', txId: `suit-${msg.key.remoteJid}-${msg.key.id}` });
       result = 'Kamu menang! (+2 poin)';
     }
-    else result = 'Bot menang!';
-    await sock.sendMessage(msg.key.remoteJid, { text: `Kamu: ${user}\nBot: ${bot}\n${result}` }, { quoted: msg });
+    else {
+      await addPoint(msg.key.remoteJid, sender, 0, { outcome: 'loss', txId: `suit-${msg.key.remoteJid}-${msg.key.id}` });
+      result = 'Bot menang!';
+    }
+    await sock.sendMessage(msg.key.remoteJid, { text: `Kamu: ${user}\nBot: ${botChoice}\n${result}` }, { quoted: msg });
   },
 }; 

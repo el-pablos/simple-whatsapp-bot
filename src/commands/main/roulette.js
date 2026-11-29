@@ -19,6 +19,7 @@ module.exports = {
       addPoint(jid, getSender(msg), payout, { outcome: 'win', txId: `roulette-${jid}-${msg.key.id}` }).catch(() => {});
       return sock.sendMessage(jid, { text: `🎰 Roulette: ${num} (${color})\n🎉 Kamu menang! (+${payout} poin)` }, { quoted: msg });
     }
+    addPoint(jid, getSender(msg), 0, { outcome: 'loss', txId: `roulette-${jid}-${msg.key.id}` }).catch(() => {});
     return sock.sendMessage(jid, { text: `🎰 Roulette: ${num} (${color})\n💀 Kamu kalah!` }, { quoted: msg });
   }
 };

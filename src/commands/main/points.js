@@ -13,6 +13,15 @@ async function addPoint(jid, user, amount = 1, { exp = true, outcome = null, txI
   if (!chatId || !userId || !Number.isFinite(amount) || amount === 0) return;
   if (Number.isFinite(amount) && amount < 0) return;
 
+  // Award EXP first (transactional). If it fails for registered players, abort points too.
+  let expResult = null;
+  if (exp) {
+    try {
+      const { awardPlay } = require('../../lib/game-reward');
+      expResult = await awardPlay(userId, { amount, outcome, category: 'game', txId });
+    } catch (error) { console.error('RPG EXP error:', error.message); }
+  }
+  // Save points after EXP succeeds or for unregistered players (expResult null = not registered, points still save).
   try {
     const db = await database.load('points');
     db[chatId] = db[chatId] || {};
@@ -20,14 +29,6 @@ async function addPoint(jid, user, amount = 1, { exp = true, outcome = null, txI
     database.save('points', db);
   } catch (error) {
     console.error('Error adding point:', error);
-  }
-  if (exp) {
-    // Integrasi game → RPG EXP. Best-effort: kegagalan RPG-nya jangan balasin game point.
-    try {
-      const { awardPlay } = require('../../lib/game-reward');
-      await awardPlay(userId, { amount, outcome, category: 'game', txId });
-    }
-    catch (error) { console.error('RPG EXP error:', error.message); }
   }
 }
 

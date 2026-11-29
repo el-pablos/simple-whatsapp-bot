@@ -36,7 +36,7 @@ module.exports = {
         delete games[id];
         gameAnswers.clear(id);
         if (timers[id]) clearTimeout(timers[id]);
-        await addPoint(id, sender, config.games.quiz.pointsForCorrect, { txId: `quiz-${id}-${sender}-${q.a}` });
+        await addPoint(id, sender, config.games.quiz.pointsForCorrect, { txId: `quiz-${id}-${sender}-${Date.now()}` });
         return `Benar! 🎉 @${sender.split('@')[0]} (+${config.games.quiz.pointsForCorrect} poin)`;
       });
       if (timers[id]) clearTimeout(timers[id]);

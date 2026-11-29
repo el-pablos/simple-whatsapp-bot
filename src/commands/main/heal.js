@@ -17,6 +17,7 @@ module.exports = {
         if (!Object.hasOwn(state, target)) return rpg.unchanged('Target belum terdaftar.');
         const patient = state[target];
         if (!patient) return rpg.unchanged('Target belum terdaftar.');
+        if (!patient.healConsent) return rpg.unchanged(`${mentionJid(target)} belum setuju dirawat. Target harus ketik *.healconsent on* dulu.`, { mentions: [target] });
         if (patient.hp >= patient.maxHp) return rpg.unchanged(`${mentionJid(target)} HP-nya udah penuh.`, { mentions: [target] });
 
         const before = patient.hp;

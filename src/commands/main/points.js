@@ -7,10 +7,11 @@ function key(jid) {
   return normalizeJid(jid) || String(jid || '');
 }
 
-async function addPoint(jid, user, amount = 1) {
+async function addPoint(jid, user, amount = 1, { exp = true, txId } = {}) {
   const chatId = key(jid);
   const userId = key(user);
   if (!chatId || !userId || !Number.isFinite(amount) || amount === 0) return;
+  if (Number.isFinite(amount) && amount < 0) return;
 
   try {
     const db = await database.load('points');
@@ -19,6 +20,14 @@ async function addPoint(jid, user, amount = 1) {
     database.save('points', db);
   } catch (error) {
     console.error('Error adding point:', error);
+  }
+  if (exp) {
+    // Integrasi game → RPG EXP. Best-effort: kegagalan RPG-nya jangan balasin game point.
+    try {
+      const { awardPlay } = require('../../lib/game-reward');
+      await awardPlay(userId, { amount, category: 'game', txId });
+    }
+    catch (error) { console.error('RPG EXP error:', error.message); }
   }
 }
 

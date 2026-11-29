@@ -122,6 +122,18 @@ function unchanged(text, extras) {
   return tx.unchanged({ ...extras, text });
 }
 
+// Game → RPG EXP. Satu pesan WA = satu reward (idempotent via receipt).
+// Poin chat/game gak disentuh di sini; addPoint yang handle itu.
+async function awardPlay(jid, { amount = 5, txId } = {}) {
+  if (!jid || !Number.isSafeInteger(amount) || amount <= 0) return null;
+  return mutate(txId ?? null, state => {
+    const player = state[jid];
+    if (!player) return tx.unchanged({ awarded: false, reason: 'not-registered' });
+    const leveled = addExp(player, amount);
+    return { awarded: true, exp: amount, leveled, level: player.level };
+  });
+}
+
 function validPlayer(p) {
   for (const field of ['money', 'bank', 'level', 'exp', 'hp', 'maxHp', 'stamina', 'maxStamina']) {
     if (validateAmount(p[field], field === 'level' ? 1 : 0, Number.MAX_SAFE_INTEGER) !== p[field]) {
@@ -277,7 +289,7 @@ module.exports = {
   MS_PER_HOUR, MS_PER_DAY, COOLDOWNS, RESOURCES, SHOP_ITEMS, JOBS,
   MAX_STEAL: 50, STEAL_FAIL_CHANCE: 0.4,
   expForLevel, defaultPlayer,
-  load, save, getPlayer, register, updatePlayer, mutate, command, unchanged,
+  load, save, getPlayer, register, updatePlayer, mutate, command, unchanged, awardPlay,
   isOnCooldown, cooldownLeft, setCooldown,
   addExp, addItem, removeItem, hasStamina, useStamina, heal, formatTime,
   validateAmount, migratePlayer, getRank

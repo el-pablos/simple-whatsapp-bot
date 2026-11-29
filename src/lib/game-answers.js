@@ -45,10 +45,10 @@ function clear(chatId) {
   sessions.delete(key);
 }
 
-function handle(chatId, sender, text) {
+async function handle(chatId, sender, text) {
   const session = sessions.get(String(chatId));
   if (!session) return false;
-  const reply = session.handler(String(text || '').trim(), sender);
+  const reply = await session.handler(String(text || '').trim(), sender);
   if (!reply) return false;
   if (typeof reply === 'string') return { text: reply };
   return reply;

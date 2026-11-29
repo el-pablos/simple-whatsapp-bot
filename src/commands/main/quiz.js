@@ -31,12 +31,12 @@ module.exports = {
     if (!games[id] || args[0] === 'start') {
       const q = questions[Math.floor(Math.random() * questions.length)];
       games[id] = q;
-      gameAnswers.register(id, (text, sender) => {
+      gameAnswers.register(id, async (text, sender) => {
         if (normalize(text) !== normalize(q.a)) return '❌ Salah! Coba lagi.';
         delete games[id];
         gameAnswers.clear(id);
         if (timers[id]) clearTimeout(timers[id]);
-        addPoint(id, sender, config.games.quiz.pointsForCorrect).catch(() => {});
+        await addPoint(id, sender, config.games.quiz.pointsForCorrect, { txId: `quiz-${id}-${sender}-${q.a}` });
         return `Benar! 🎉 @${sender.split('@')[0]} (+${config.games.quiz.pointsForCorrect} poin)`;
       });
       if (timers[id]) clearTimeout(timers[id]);
@@ -58,7 +58,7 @@ module.exports = {
       delete games[id];
       gameAnswers.clear(id);
       if (timers[id]) clearTimeout(timers[id]);
-      await addPoint(id, msg.key.participant || msg.key.remoteJid, config.games.quiz.pointsForCorrect);
+      await addPoint(id, msg.key.participant || msg.key.remoteJid, config.games.quiz.pointsForCorrect, { exp: true, txId: `quiz-${id}-${msg.key.id}` });
       return sock.sendMessage(id, { text: `Benar! 🎉 (+${config.games.quiz.pointsForCorrect} poin)` }, { quoted: msg });
     }
     return sock.sendMessage(id, { text: 'Salah! Coba lagi.' }, { quoted: msg });

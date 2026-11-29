@@ -115,7 +115,7 @@ module.exports = async function fixture(t, { seed: initialSeed = 287129793, now 
       cache.writeQueue.delete(file);
       await fs.writeFile(file, JSON.stringify(data), { mode: 0o600 });
     },
-    flush: async () => { cache.flushWrites(); },
+    flush: async () => { await cache.forceFlush(); },
     async read(key) {
       try { return JSON.parse(await fs.readFile(database.getFilePath(key), 'utf8')); }
       catch (error) { if (error.code !== 'ENOENT') throw error; return {}; }

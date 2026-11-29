@@ -359,13 +359,14 @@ async function handleMessage(sock, msg, type) {
 
     // Passive points are only awarded for normal chat messages, not commands.
     if (!isCommand) {
-      await addPoint(jid, sender, 1);
+      // Poin chat pasif tetap dicatat, tapi TIDAK memberi EXP RPG (anti-farming).
+      await addPoint(jid, sender, 1, { exp: false });
     }
 
     if (!isCommand && jid.endsWith('@g.us') && body.trim()) {
       const game = sambungKata.answer(jid, sender, body);
       if (!game.consumed) {
-        const reply = gameAnswers.handle(jid, sender, body);
+        const reply = await gameAnswers.handle(jid, sender, body);
         if (reply) {
           const mentions = (reply.text.match(/@\d+/g) || []).map(name => name.slice(1) + '@s.whatsapp.net');
           await sock.sendMessage(jid, { text: reply.text, mentions }, { quoted: msg });

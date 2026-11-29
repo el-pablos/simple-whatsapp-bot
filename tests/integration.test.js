@@ -146,20 +146,20 @@ test('migration: pemain lama dapat field baru tanpa kehilangan data', () => {
 // === GAME-ANSWERS SESSION TESTS ===
 const gameAnswers = require('../src/lib/game-answers');
 
-test('game-answers: session ID unik, cleanup sesi lama', () => {
+test('game-answers: session ID unik, cleanup sesi lama', async () => {
   const id1 = gameAnswers.register('test-chat-1', () => 'reply1');
   const id2 = gameAnswers.register('test-chat-1', () => 'reply2');
   assert.notEqual(id1, id2, 'Session ID harus unik');
-  const result = gameAnswers.handle('test-chat-1', 'sender', 'text');
+  const result = await gameAnswers.handle('test-chat-1', 'sender', 'text');
   assert.equal(result.text, 'reply2', 'Handler terbaru yang dipakai');
   gameAnswers.clear('test-chat-1');
 });
 
-test('game-answers: konflik antar-grup diisolasi', () => {
+test('game-answers: konflik antar-grup diisolasi', async () => {
   gameAnswers.register('group-a', () => 'A');
   gameAnswers.register('group-b', () => 'B');
-  assert.equal(gameAnswers.handle('group-a', 's', 'text').text, 'A');
-  assert.equal(gameAnswers.handle('group-b', 's', 'text').text, 'B');
+  assert.equal((await gameAnswers.handle('group-a', 's', 'text')).text, 'A');
+  assert.equal((await gameAnswers.handle('group-b', 's', 'text')).text, 'B');
   gameAnswers.clear('group-a');
   assert.equal(gameAnswers.isActive('group-a'), false);
   assert.equal(gameAnswers.isActive('group-b'), true);
@@ -410,14 +410,14 @@ test('mutation-kill: transaction rollback restores data on failure', async () =>
   assert.equal(after.money, before, 'Money MUST be restored after rollback');
 });
 
-test('mutation-kill: game-answers old session cleaned up on re-register', () => {
+test('mutation-kill: game-answers old session cleaned up on re-register', async () => {
   let callCount = 0;
   const handler1 = () => { callCount++; return 'old'; };
   const handler2 = () => { callCount++; return 'new'; };
   gameAnswers.register('mutation-test-chat', handler1);
   gameAnswers.register('mutation-test-chat', handler2);
   // Only handler2 should be active
-  const result = gameAnswers.handle('mutation-test-chat', 'sender', 'text');
+  const result = await gameAnswers.handle('mutation-test-chat', 'sender', 'text');
   assert.equal(result.text, 'new', 'Only latest handler should be active');
   gameAnswers.clear('mutation-test-chat');
 });

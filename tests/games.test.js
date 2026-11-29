@@ -242,17 +242,17 @@ test('quiz: jawaban plain text di chat langsung diterima', async () => {
   assert.match(sock.sent.at(-1).text, /Jawab langsung di chat/);
 
   // Jawaban salah harus dibales "Salah!" biar pemain tau bot masih idup
-  const wrongReply = answers.handle(chat, player(2), 'bukan itu banget');
+  const wrongReply = await answers.handle(chat, player(2), 'bukan itu banget');
   assert.ok(wrongReply, 'jawaban salah harus dibales biar gak kelihatannya mati');
   assert.match(wrongReply.text, /Salah/);
 
   const question = sock.sent.at(-1).text.split('\n')[0];
   const correct = /Ibukota/.test(question) ? 'Jakarta' : /Planet/.test(question) ? 'jupiter' : null;
   if (correct) {
-    const reply = answers.handle(chat, player(2), correct);
+    const reply = await answers.handle(chat, player(2), correct);
     assert.ok(reply, 'jawaban benar harus diterima tanpa command');
     assert.match(reply.text, /Benar!/);
-    assert.equal(answers.handle(chat, player(2), correct), false, 'sesi harus ditutup setelah benar');
+    assert.equal(await answers.handle(chat, player(2), correct), false, 'sesi harus ditutup setelah benar');
   }
   await quiz.execute(sock, { key: { remoteJid: chat }, message: { conversation: '.quiz stop' } }, ['stop']);
 });
@@ -268,7 +268,7 @@ test('tebakkata: huruf diacak beda dari kata asli dan jawaban diterima', async (
   assert.match(text, /Susun jadi kata yang benar/);
 
   // Jawaban salah harus dibales
-  const wrongReply = answers.handle(chat, player(2), 'zzzz');
+  const wrongReply = await answers.handle(chat, player(2), 'zzzz');
   assert.ok(wrongReply, 'jawaban salah harus dibales');
   assert.match(wrongReply.text, /Salah/);
 
@@ -276,7 +276,7 @@ test('tebakkata: huruf diacak beda dari kata asli dan jawaban diterima', async (
   const candidates = ['komputer', 'program', 'javascript', 'whatsapp', 'modular', 'teknologi', 'internet', 'database', 'aplikasi', 'indonesia', 'sarapan', 'jendela', 'kulkas', 'gitar', 'sepeda', 'kelelawar', 'perpustakaan', 'handuk', 'kacamata', 'payung'];
   const solved = candidates.find(word => word.split('').sort().join('') === scrambled.split('').sort().join('') && word !== scrambled);
   if (solved) {
-    const reply = answers.handle(chat, player(2), solved);
+    const reply = await answers.handle(chat, player(2), solved);
     assert.ok(reply, 'jawaban benar harus diterima');
     assert.match(reply.text, /Benar/);
   }
@@ -292,12 +292,12 @@ test('tebakangka: jawaban plain text di chat diterima dan kasih feedback', async
   assert.match(sock.sent.at(-1).text, /Jawab langsung di chat/);
 
   // Jawaban non-angka harus dibales
-  const nonNum = answers.handle(chat, player(2), 'bukan angka');
+  const nonNum = await answers.handle(chat, player(2), 'bukan angka');
   assert.ok(nonNum, 'input non-angka harus dibales');
   assert.match(nonNum.text, /1 sampai 100/);
 
   // Tebak via plain text — harus dapet feedback terlalu kecil/besar
-  const tooSmall = answers.handle(chat, player(2), '1');
+  const tooSmall = await answers.handle(chat, player(2), '1');
   assert.ok(tooSmall, 'jawaban salah harus dibales');
   assert.match(tooSmall.text, /kecil|besar/);
 
@@ -313,7 +313,7 @@ test('math: jawaban plain text di chat diterima dan kasih feedback', async () =>
   assert.match(sock.sent.at(-1).text, /Jawab langsung di chat/);
 
   // Jawaban salah harus dibales
-  const wrong = answers.handle(chat, player(2), '99999');
+  const wrong = await answers.handle(chat, player(2), '99999');
   assert.ok(wrong, 'jawaban salah harus dibales');
   assert.match(wrong.text, /Salah/);
 
@@ -322,10 +322,10 @@ test('math: jawaban plain text di chat diterima dan kasih feedback', async () =>
   if (soal) {
     const a = parseInt(soal[1]), b = parseInt(soal[3]);
     const correct = soal[2] === '+' ? a + b : soal[2] === '-' ? a - b : a * b;
-    const reply = answers.handle(chat, player(2), String(correct));
+    const reply = await answers.handle(chat, player(2), String(correct));
     assert.ok(reply, 'jawaban benar harus diterima');
     assert.match(reply.text, /Benar/);
-    assert.equal(answers.handle(chat, player(2), String(correct)), false, 'sesi harus tutup setelah benar');
+    assert.equal(await answers.handle(chat, player(2), String(correct)), false, 'sesi harus tutup setelah benar');
   }
   await math.execute(sock, { key: { remoteJid: chat }, message: { conversation: '.math stop' } }, ['stop']);
 });

@@ -38,10 +38,13 @@ function register(chatId, handler, opts = {}) {
   return sessionId;
 }
 
-function clear(chatId) {
+function clear(chatId, expectedSessionId) {
   const key = String(chatId);
   const session = sessions.get(key);
-  if (session?.timer) clearTimeout(session.timer);
+  if (!session) return;
+  // Only clear if the session ID matches (or no ID specified for backward compat).
+  if (expectedSessionId !== undefined && session.id !== expectedSessionId) return;
+  if (session.timer) clearTimeout(session.timer);
   sessions.delete(key);
 }
 

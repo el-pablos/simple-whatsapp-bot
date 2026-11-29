@@ -31,10 +31,10 @@ module.exports = {
     if (!games[id] || args[0] === 'start') {
       const q = questions[Math.floor(Math.random() * questions.length)];
       games[id] = q;
-      gameAnswers.register(id, async (text, sender) => {
+      const sessionId = gameAnswers.register(id, async (text, sender) => {
         if (normalize(text) !== normalize(q.a)) return '❌ Salah! Coba lagi.';
         delete games[id];
-        gameAnswers.clear(id);
+        gameAnswers.clear(id, sessionId);
         if (timers[id]) clearTimeout(timers[id]);
         await addPoint(id, sender, config.games.quiz.pointsForCorrect, { txId: `quiz-${id}-${sender}-${Date.now()}` });
         return `Benar! 🎉 @${sender.split('@')[0]} (+${config.games.quiz.pointsForCorrect} poin)`;
@@ -42,7 +42,7 @@ module.exports = {
       if (timers[id]) clearTimeout(timers[id]);
       timers[id] = setTimeout(() => {
         delete games[id];
-        gameAnswers.clear(id);
+        gameAnswers.clear(id, sessionId);
         sock.sendMessage(id, { text: `⏰ Waktu habis! Jawabannya *${q.a.toUpperCase()}*` }).catch(() => {});
       }, config.games.quiz.timeout);
       return sock.sendMessage(id, {

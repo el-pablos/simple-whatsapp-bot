@@ -192,11 +192,52 @@ function formatTime(seconds) {
   return `${s}d`;
 }
 
+// Validator numerik ketat di level engine.
+function validateAmount(input, min = 1, max = 1000000) {
+  if (typeof input === 'string') {
+    if (!/^\d+$/.test(input.trim())) return null;
+    input = Number(input);
+  }
+  if (typeof input !== 'number') return null;
+    if (!Number.isInteger(input)) return null;
+  if (input < min || input > max) return null;
+  if (!Number.isSafeInteger(input)) return null;
+  return input;
+}
+
+// Migrasi schema pemain lama.
+function migratePlayer(player) {
+  if (!player) return null;
+  if (player.bank === undefined) player.bank = 0;
+  if (player.stealOptIn === undefined) player.stealOptIn = false;
+  if (!player.equipment) player.equipment = {};
+  if (player.pet === undefined) player.pet = null;
+  if (!player.stats) player.stats = { gather: 0, craft: 0, quest: 0, steal: 0, heal: 0, trade: 0 };
+  if (player.wins === undefined) player.wins = 0;
+  if (player.losses === undefined) player.losses = 0;
+  if (player.draws === undefined) player.draws = 0;
+  if (player.streak === undefined) player.streak = 0;
+  if (player.achievements === undefined) player.achievements = [];
+  if (!player.cooldowns) player.cooldowns = {};
+  if (!player.inventory) player.inventory = {};
+  return player;
+}
+
+function getRank(level) {
+  if (level >= 50) return 'Legend';
+  if (level >= 30) return 'Master';
+  if (level >= 20) return 'Expert';
+  if (level >= 10) return 'Adept';
+  if (level >= 5) return 'Apprentice';
+  return 'Novice';
+}
+
 module.exports = {
   MS_PER_HOUR, MS_PER_DAY, COOLDOWNS, RESOURCES, SHOP_ITEMS, JOBS,
   MAX_STEAL: 50, STEAL_FAIL_CHANCE: 0.4,
   expForLevel, defaultPlayer,
   load, save, getPlayer, register, updatePlayer,
   isOnCooldown, cooldownLeft, setCooldown,
-  addExp, addItem, removeItem, hasStamina, useStamina, heal, formatTime
+  addExp, addItem, removeItem, hasStamina, useStamina, heal, formatTime,
+  validateAmount, migratePlayer, getRank
 };

@@ -1,4 +1,6 @@
 const database = require('../../lib/database');
+let rpgEngine = null;
+try { rpgEngine = require('../../lib/rpg-engine'); } catch (e) {}
 const { normalizeJid, getSender, getTargetJid } = require('../../lib/permissions');
 
 function key(jid) {

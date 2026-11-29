@@ -2,6 +2,14 @@ const rpg = require('../../lib/rpg-engine');
 const theme = require('../../lib/biblical-theme');
 const { getSender } = require('../../lib/permissions');
 
+const MAX_AMOUNT = 1000000;
+
+function validateAmount(input) {
+  const amount = parseInt(input);
+  if (!Number.isInteger(amount) || amount <= 0 || amount > MAX_AMOUNT) return null;
+  return amount;
+}
+
 module.exports = {
   name: 'bank',
   description: 'Simpan/tarik Mooncoin di bank',
@@ -14,10 +22,11 @@ module.exports = {
 
     if (!player.bank) player.bank = 0;
     const sub = (args[0] || '').toLowerCase();
-    const amount = parseInt(args[1]) || 0;
+    const amount = validateAmount(args[1]);
 
     if (sub === 'simpan') {
-      if (amount <= 0 || player.money < amount) return sock.sendMessage(jid, { text: `Jumlah gak valid atau saldo gak cukup. Punya ${player.money} MC.` }, { quoted: msg });
+      if (!amount) return sock.sendMessage(jid, { text: `Jumlah gak valid (1-${MAX_AMOUNT} MC).` }, { quoted: msg });
+      if (player.money < amount) return sock.sendMessage(jid, { text: `Saldo gak cukup. Punya ${player.money} MC.` }, { quoted: msg });
       player.money -= amount;
       player.bank += amount;
       await rpg.updatePlayer(sender, player);
@@ -25,7 +34,8 @@ module.exports = {
     }
 
     if (sub === 'tarik') {
-      if (amount <= 0 || player.bank < amount) return sock.sendMessage(jid, { text: `Jumlah gak valid atau bank gak cukup. Bank: ${player.bank} MC.` }, { quoted: msg });
+      if (!amount) return sock.sendMessage(jid, { text: `Jumlah gak valid (1-${MAX_AMOUNT} MC).` }, { quoted: msg });
+      if (player.bank < amount) return sock.sendMessage(jid, { text: `Bank gak cukup. Bank: ${player.bank} MC.` }, { quoted: msg });
       player.bank -= amount;
       player.money += amount;
       await rpg.updatePlayer(sender, player);

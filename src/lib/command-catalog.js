@@ -32,11 +32,11 @@ const CATEGORIES = [
   },
   {
     title: 'RPG',
-    commands: ['rpg', 'rpgdaftar', 'nebang', 'mulung', 'mining', 'mancing', 'berburu', 'inventory', 'jual', 'beli', 'toko', 'bank', 'transfer', 'job', 'kerja', 'heal', 'adventure', 'dungeon', 'profile', 'rpgleaderboard', 'maling', 'dailyrpg']
+    commands: ['rpg', 'rpgdaftar', 'nebang', 'mulung', 'mining', 'mancing', 'berburu', 'inventory', 'jual', 'beli', 'toko', 'bank', 'transfer', 'job', 'kerja', 'heal', 'adventure', 'dungeon', 'profile', 'rpgleaderboard', 'maling', 'dailyrpg', 'stealoptin']
   },
   {
     title: 'Games+',
-    commands: ['family100', 'caklontong', 'tebakgambar', 'tebakbendera', 'tebakhewan', 'siapaaku', 'tekateki', 'hangman', 'tod', 'tebakbom', 'tebakanime', 'tebaklagu', 'suitpvp']
+    commands: ['family100', 'caklontong', 'tebakgambar', 'tebakbendera', 'tebakhewan', 'siapaaku', 'tekateki', 'hangman', 'tod', 'tebakbom', 'tebakanime', 'tebaklagu', 'suitpvp', 'tebaklogo', 'tebakemoji', 'tebaknegara', 'tebakfilm', 'tebaklirik', 'susunkata', 'tebakkimia', 'casino', 'slot', 'dadu', 'roulette', 'connect4', 'tebakkalimat', 'cakadual']
   }
 ];
 

@@ -75,11 +75,13 @@ function defaultPlayer() {
     stamina: 100,
     maxStamina: 100,
     money: 100, // starting Mooncoin
+    bank: 0,
     job: null,
     inventory: {},
     equipment: {},
     pet: null,
     cooldowns: {},
+    stealOptIn: false, // maling: pemain harus setuju bisa dijadiin target
     stats: { gather: 0, craft: 0, quest: 0, steal: 0, heal: 0, trade: 0 },
     wins: 0, losses: 0, draws: 0, streak: 0,
     createdAt: Date.now()
@@ -192,6 +194,7 @@ function formatTime(seconds) {
 
 module.exports = {
   MS_PER_HOUR, MS_PER_DAY, COOLDOWNS, RESOURCES, SHOP_ITEMS, JOBS,
+  MAX_STEAL: 50, STEAL_FAIL_CHANCE: 0.4,
   expForLevel, defaultPlayer,
   load, save, getPlayer, register, updatePlayer,
   isOnCooldown, cooldownLeft, setCooldown,

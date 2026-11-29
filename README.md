@@ -70,6 +70,96 @@ Tiap game punya timer sendiri (30–60 detik). Kalau gak ada yang jawab sampai w
 - `.points` → poin sendiri (atau tag temen: `.points @user`).
 - `.points top` → leaderboard 10 teratas grup, lengkap dengan mention.
 
+
+## 🌍 Moonveil World — RPG Persisten
+
+Moonveil World adalah dunia RPG persisten di dalam bot. Pemain bisa daftar, tebang pohon, mulung sampah, tambang emas, mancing, berburu, kerja jadi dokter atau maling, craft item, beli/jual di toko, simpan uang di bank, transfer Mooncoin ke pemain lain, dan masuk dungeon.
+
+### Mata Uang
+- **Mooncoin (MC)**: mata uang RPG, terpisah dari poin chat/game. Dimulai dengan 100 MC.
+- **Poin chat**: dapat dari ngobrol biasa, dipakai buat leaderboard aktivitas.
+- **Poin game**: dapat dari menang game, dipakai buat leaderboard game.
+
+### Gathering
+| Command | Hasil | Cooldown | Stamina |
+|---|---|---|---|
+| `.nebang` | Kayu 🪵 | 1 jam | 15 |
+| `.mulung` | Sampah 🗑️, besi ⚙️, plastik 🥤 | 1 jam | 10 |
+| `.mining` | Batu 🪨, coal ⚫, emas 🪙, permata 💎 | 2 jam | 20 |
+| `.mancing` | Ikan 🐟, lobster 🦞, gurita 🐙 | 1 jam | 10 |
+| `.berburu` | Daging 🥩, kulit 🟫, taring 🦷 | 2 jam | 25 |
+
+### Ekonomi
+- `.inventory` — liat isi tas
+- `.jual <item> [qty]` — jual resource ke toko (pedagang dapet bonus 10%)
+- `.beli <item> [qty]` — beli item dari toko (pedagang dapet diskon 10%)
+- `.toko` — daftar harga toko
+- `.bank simpan/tarik <jumlah>` — simpan/tarik MC di bank
+- `.transfer @user <jumlah>` — kirim MC ke pemain lain (atomic, max 1 juta)
+
+### Job & Skill
+| Job | Unlock | Keahlian |
+|---|---|---|
+| Penebang 🪓 | Level 1 | Bonus tebang +50% |
+| Pedagang 🧳 | Level 2 | Diskon beli 10%, bonus jual 10% |
+| Dokter 🩺 | Level 3 | Merawat pemain lain (`.heal @user`) |
+| Penambang ⛏️ | Level 4 | Bonus mining +50% |
+| Maling 🥷 | Level 5 | Mencuri MC dari pemain (opt-in target) |
+
+- `.job` — liat daftar job
+- `.job pilih <id>` — pilih job
+- `.kerja` — kerja sesuai job (cooldown 4 jam)
+- `.heal` — istirahat pulihkan HP/stamina (cooldown 1 jam)
+- `.heal @user` — dokter merawat pemain lain (butuh job dokter)
+
+### Crafting & Equipment
+- `.craft <recipe>` — craft item dari resource
+  - sword: 5 besi + 2 kayu → Pedang ⚔️
+  - bow: 5 kayu + 1 taring → Busur 🏹
+  - potion: 3 sampah + 2 plastik → Ramuan 🧪
+  - pickaxe: 3 besi + 5 batu → Kapak tambang ⛏️
+  - fishingrod: 3 kayu + 3 plastik → Pancing 🎣
+- `.equip <item>` — pasang item ke equipment slot
+- `.useitem <item>` — pakai item (potion: +50 HP)
+- `.pet [feed]` — liat/kasih makan peliharaan
+
+### Quest
+- `.quest` — liat daftar quest
+- `.quest claim <id>` — klaim reward quest
+  - gather5: kumpul 5 kayu → +100 MC, +30 EXP
+  - mine3: kumpul 3 batu → +80 MC, +25 EXP
+  - fish2: kumpul 2 ikan → +60 MC, +20 EXP
+  - hunt1: kumpul 1 taring → +150 MC, +40 EXP
+
+### Adventure & Dungeon
+- `.adventure` — petualangan acak (cooldown 4 jam): harta, monster, NPC, jebakan, kuil
+- `.dungeon` — masuk dungeon, lawan monster turn-based (cooldown 6 jam)
+
+### Maling (Opt-in)
+- `.stealoptin` — toggle opt-in/opt-out jadi target maling
+- `.maling @user` — curi MC dari pemain yang udah opt-in (max 50 MC, cooldown 6 jam)
+- Pemain yang belum opt-in **gak bisa dijadiin target**. Ini wajib buat lindungi pemain.
+
+### Info & Sosial
+- `.rpg` — menu RPG lengkap
+- `.rpgdaftar` — daftar akun Moonveil World
+- `.profile` — profil karakter (level, HP, MC, job, W/L/D)
+- `.rpgleaderboard` — peringkat pemain
+- `.dailyrpg` — klaim hadiah harian (cooldown 24 jam)
+
+### Alur Game Loop
+1. `.rpgdaftar` → daftar, dapet 100 MC
+2. `.nebang` → dapet kayu, EXP, habis stamina
+3. `.jual kayu 5` → jual kayu, dapet MC
+4. `.beli potion` → beli ramuan
+5. `.adventure` → petualangan, dapet MC/EXP
+6. `.job pilih penebang` → pilih job, bonus gather
+7. `.kerja` → kerja, dapet MC + EXP
+8. `.craft sword` → craft pedang dari besi+kayu
+9. `.equip sword` → pasang pedang
+10. `.dungeon` → masuk dungeon, lawan monster
+
+
 ### 📈 Statistik Pesan Member
 - **Hitungan murni**: `.count` menghitung pesan member di grup aktif, gak dicampur poin game.
 - `.count` → jumlah pesan sendiri, atau tag/reply temen buat lihat punya dia.
@@ -585,3 +675,36 @@ git push origin main
 *[lapor bug](https://github.com/el-pablos/simple-whatsapp-bot/issues) · [fork](https://github.com/el-pablos/simple-whatsapp-bot/fork) · [bintang](https://github.com/el-pablos/simple-whatsapp-bot/stargazers)*
 
 </div>
+
+### 🎮 Game Baru (36 total)
+| Game | Command | Poin |
+|---|---|---|
+| Family 100 | `.family100 start` | +5 per jawaban |
+| Cak Lontong | `.caklontong start` | +5 |
+| Tebak Gambar | `.tebakgambar start` | +4 |
+| Tebak Bendera | `.tebakbendera start` | +4 |
+| Tebak Hewan | `.tebakhewan start` | +3 |
+| Siapa Aku | `.siapaaku start` | +4 |
+| Teka-teki | `.tekateki start` | +3 |
+| Hangman | `.hangman start` | +5 |
+| TOD | `.tod truth/dare` | — |
+| Tebak Bom | `.tebakbom start` | +5 |
+| Tebak Anime | `.tebakanime start` | +4 |
+| Tebak Lagu | `.tebaklagu start` | +4 |
+| Suit PvP | `.suitpvp @user` | +3 |
+| Tebak Logo | `.tebaklogo start` | +4 |
+| Tebak Emoji | `.tebakemoji start` | +3 |
+| Tebak Negara | `.tebaknegara start` | +4 |
+| Tebak Film | `.tebakfilm start` | +4 |
+| Tebak Lirik | `.tebaklirik start` | +4 |
+| Susun Kata | `.susunkata start` | +3 |
+| Tebak Kimia | `.tebakkimia start` | +4 |
+| Casino | `.casino ganjil/genap` | +3 |
+| Slot | `.slot` | +2~+20 |
+| Dadu | `.dadu` | +2 (angka 6) |
+| Roulette | `.roulette merah/hitam/hijau` | +2~+10 |
+| Connect 4 | `.connect4 start` | +5 |
+| Tebak Kalimat | `.tebakkalimat start` | +3 |
+| Cak Adual | `.cakadual` | +1 |
+| Tebak Bendera 2 | `.tebakbendera2 start` | +4 |
+

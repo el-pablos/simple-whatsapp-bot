@@ -38,7 +38,7 @@ test('economy: optional quantity defaults only when omitted; invalid and overdra
     assert.deepEqual(await f.read('rpgUser'), before);
   }
   assert.match(text(await f.send('.transfer @104 nope 20', { mentions })), /angka bulat|format/i);
-  assert.match(text(await f.send('.transfer @104 1001', { mentions })), /saldo/i);
+  assert.match(text(await f.send('.transfer @104 1001', { mentions })), /gak cukup/i);
   assert.deepEqual(await f.read('rpgUser'), before);
   await f.send('.jual kayu');
   await f.send('.beli potion');

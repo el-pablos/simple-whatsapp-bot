@@ -31,14 +31,14 @@ module.exports = {
     }
     if (!games[id] || args[0] === 'start') {
       games[id] = randomProblem();
-      gameAnswers.register(id, (text, sender) => {
+      gameAnswers.register(id, async (text, sender) => {
         if (normalize(text) !== games[id].a) return '❌ Salah! Coba lagi.';
         const q = games[id].q;
         const answer = games[id].a;
         delete games[id];
         gameAnswers.clear(id);
         if (timers[id]) clearTimeout(timers[id]);
-        addPoint(id, sender, config.games.quiz.pointsForCorrect).catch(() => {});
+        await addPoint(id, sender, config.games.quiz.pointsForCorrect);
         return `Benar! 🎉 @${sender.split('@')[0]} (+${config.games.quiz.pointsForCorrect} poin)`;
       });
       if (timers[id]) clearTimeout(timers[id]);

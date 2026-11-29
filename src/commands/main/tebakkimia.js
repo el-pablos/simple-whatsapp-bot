@@ -25,10 +25,10 @@ module.exports = {
     if (!games[id] || args[0] === 'start') {
       const e = ELEMENTS[Math.floor(Math.random() * ELEMENTS.length)];
       games[id] = e;
-      gameAnswers.register(id, (text, sender) => {
+      gameAnswers.register(id, async (text, sender) => {
         if (text.toLowerCase().trim() !== e.name.toLowerCase()) return '❌ Salah! Coba lagi.';
         delete games[id]; gameAnswers.clear(id); if (timers[id]) clearTimeout(timers[id]);
-        addPoint(id, sender, 4).catch(() => {});
+        await addPoint(id, sender, 4);
         return `🎉 Benar! ${e.symbol} = ${e.name} (no. ${e.number}) (+4 poin)`;
       });
       if (timers[id]) clearTimeout(timers[id]);

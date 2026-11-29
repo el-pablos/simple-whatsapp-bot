@@ -17,7 +17,7 @@ module.exports = {
       const bombs = new Set();
       while (bombs.size < BOMB_COUNT) bombs.add(Math.floor(Math.random() * GRID_SIZE) + 1);
       games[id] = { bombs, opened: new Set(), safe: GRID_SIZE - BOMB_COUNT };
-      gameAnswers.register(id, (text, sender) => {
+      gameAnswers.register(id, async (text, sender) => {
         const g = games[id]; if (!g) return null;
         const num = parseInt(text.replace(/[^0-9]/g, ''));
         if (!num || num < 1 || num > GRID_SIZE) return 'Pilih angka 1-9.';
@@ -25,7 +25,7 @@ module.exports = {
         g.opened.add(num);
         if (g.bombs.has(num)) { delete games[id]; gameAnswers.clear(id); if (timers[id]) clearTimeout(timers[id]); return `💣 BOOM! Kamu kena bom di angka ${num}! Game over.`; }
         const remaining = g.safe - g.opened.size + g.bombs.size;
-        if (g.opened.size - [...g.bombs].filter(b => g.opened.has(b)).length >= g.safe) { delete games[id]; gameAnswers.clear(id); if (timers[id]) clearTimeout(timers[id]); addPoint(id, sender, 5).catch(() => {}); return `🎉 Aman! Kamu temuin semua sel aman! (+5 poin)\nBom di: ${[...g.bombs].join(', ')}`; }
+        if (g.opened.size - [...g.bombs].filter(b => g.opened.has(b)).length >= g.safe) { delete games[id]; gameAnswers.clear(id); if (timers[id]) clearTimeout(timers[id]); await addPoint(id, sender, 5); return `🎉 Aman! Kamu temuin semua sel aman! (+5 poin)\nBom di: ${[...g.bombs].join(', ')}`; }
         return `✅ Aman! Angka ${num} aman. Udah buka ${g.opened.size} sel.`;
       });
       if (timers[id]) clearTimeout(timers[id]);

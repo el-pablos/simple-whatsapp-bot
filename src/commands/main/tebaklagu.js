@@ -21,10 +21,10 @@ module.exports = {
     if (!games[id] || args[0] === 'start') {
       const s = SONGS[Math.floor(Math.random() * SONGS.length)];
       games[id] = s;
-      gameAnswers.register(id, (text, sender) => {
+      gameAnswers.register(id, async (text, sender) => {
         if (text.toLowerCase().trim() !== s.title.toLowerCase()) return '❌ Salah! Coba lagi.';
         delete games[id]; gameAnswers.clear(id); if (timers[id]) clearTimeout(timers[id]);
-        addPoint(id, sender, 4).catch(() => {});
+        await addPoint(id, sender, 4);
         return `🎉 Benar! Lagu: ${s.title} (+4 poin)`;
       });
       if (timers[id]) clearTimeout(timers[id]);

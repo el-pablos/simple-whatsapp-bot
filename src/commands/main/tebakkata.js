@@ -32,12 +32,12 @@ module.exports = {
     if (!games[id] || args[0] === 'start') {
       const word = words[Math.floor(Math.random() * words.length)];
       games[id] = { word, scramble: scramble(word) };
-      gameAnswers.register(id, (text, sender) => {
+      gameAnswers.register(id, async (text, sender) => {
         if (normalize(text) !== word) return '❌ Salah! Coba lagi.';
         delete games[id];
         gameAnswers.clear(id);
         if (timers[id]) clearTimeout(timers[id]);
-        addPoint(id, sender, config.games.tebakkata.pointsForCorrect).catch(() => {});
+        await addPoint(id, sender, config.games.tebakkata.pointsForCorrect);
         return `Benar! 🎉 @${sender.split('@')[0]} jawabannya *${word}* (+${config.games.tebakkata.pointsForCorrect} poin)`;
       });
       if (timers[id]) clearTimeout(timers[id]);

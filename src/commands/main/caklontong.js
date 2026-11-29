@@ -22,10 +22,10 @@ module.exports = {
     if (!games[id] || args[0] === 'start') {
       const q = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
       games[id] = q;
-      gameAnswers.register(id, (text, sender) => {
+      gameAnswers.register(id, async (text, sender) => {
         if (text.toLowerCase().trim() !== q.a.toLowerCase()) return '❌ Salah! Coba lagi.';
         delete games[id]; gameAnswers.clear(id); if (timers[id]) clearTimeout(timers[id]);
-        addPoint(id, sender, 5).catch(() => {});
+        await addPoint(id, sender, 5);
         return `🎉 Benar! Jawabannya: ${q.a} (+5 poin)`;
       });
       if (timers[id]) clearTimeout(timers[id]);

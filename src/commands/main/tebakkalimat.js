@@ -20,10 +20,10 @@ module.exports = {
     if (!games[id] || args[0] === 'start') {
       const s = SENTENCES[Math.floor(Math.random() * SENTENCES.length)];
       games[id] = s;
-      gameAnswers.register(id, (text, sender) => {
+      gameAnswers.register(id, async (text, sender) => {
         if (text.toLowerCase().trim() !== s.answer.toLowerCase()) return '❌ Salah! Coba lagi.';
         delete games[id]; gameAnswers.clear(id); if (timers[id]) clearTimeout(timers[id]);
-        addPoint(id, sender, 3).catch(() => {});
+        await addPoint(id, sender, 3);
         return `🎉 Benar! Jawabannya: ${s.answer} (+3 poin)`;
       });
       if (timers[id]) clearTimeout(timers[id]);

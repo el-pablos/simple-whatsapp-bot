@@ -18,7 +18,7 @@ module.exports = {
     }
     if (!games[id] || args[0] === 'start') {
       games[id] = { number: Math.floor(Math.random() * 100) + 1, tries: 0 };
-      gameAnswers.register(id, (text, sender) => {
+      gameAnswers.register(id, async (text, sender) => {
         const guess = parseInt(String(text || '').replace(/[^0-9]/g, ''), 10);
         if (!Number.isInteger(guess) || guess < 1 || guess > 100) return 'Masukkan angka dari 1 sampai 100.';
         games[id].tries++;
@@ -28,7 +28,7 @@ module.exports = {
           delete games[id];
           gameAnswers.clear(id);
           if (timers[id]) clearTimeout(timers[id]);
-          addPoint(id, sender, config.games.tebakangka.pointsForCorrect).catch(() => {});
+          await addPoint(id, sender, config.games.tebakangka.pointsForCorrect);
           return `Benar! 🎉 @${sender.split('@')[0]} menebak dalam ${tries} percobaan. (+${config.games.tebakangka.pointsForCorrect} poin)`;
         }
         return guess < games[id].number ? 'Terlalu kecil! Coba lagi.' : 'Terlalu besar! Coba lagi.';

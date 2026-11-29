@@ -135,7 +135,8 @@ const ACHIEVEMENTS = {
 };
 
 async function awardPlay(jid, { amount = 5, outcome = null, txId } = {}) {
-  if (!jid || !Number.isSafeInteger(amount) || amount <= 0) return null;
+  if (!jid || !Number.isSafeInteger(amount) || amount < 0) return null;
+  if (amount === 0 && !outcome) return null; // no-op: no EXP and no outcome
   return mutate(txId ?? null, state => {
     const player = state[jid];
     if (!player) return tx.unchanged({ awarded: false, reason: 'not-registered' });

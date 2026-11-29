@@ -22,13 +22,13 @@ module.exports = {
     if (!games[id] || args[0] === 'start') {
       const q = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
       games[id] = { q, found: [], allAnswers: q.a.map(a => a.toLowerCase()) };
-      gameAnswers.register(id, (text, sender) => {
+      gameAnswers.register(id, async (text, sender) => {
         const norm = text.toLowerCase().trim();
         if (!games[id]) return null;
         if (games[id].found.includes(norm)) return '❌ Udah ada yang jawab itu!';
         if (games[id].allAnswers.includes(norm)) {
           games[id].found.push(norm);
-          addPoint(id, sender, 5).catch(() => {});
+          await addPoint(id, sender, 5);
           const remaining = games[id].allAnswers.length - games[id].found.length;
           if (remaining <= 0) { delete games[id]; gameAnswers.clear(id); if (timers[id]) clearTimeout(timers[id]); return `🎉 Benar! Itu jawaban terakhir! (+5 poin)\nSemua jawaban ketebak!`; }
           return `✅ Benar! (+5 poin) Sisa ${remaining} jawaban lagi.`;

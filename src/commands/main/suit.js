@@ -14,17 +14,20 @@ module.exports = {
     const botChoice = choices[Math.floor(Math.random() * 3)];
     const sender = getSender(msg) || msg.key.participant || msg.key.remoteJid;
     let result, outcome;
-    if (user === botChoice) { result = 'Seri!'; outcome = 'draw'; }
+    if (user === botChoice) {
+      await addPoint(msg.key.remoteJid, sender, 0, { outcome: 'draw', txId: `suit-${msg.key.remoteJid}-${msg.key.id}-draw` });
+      result = 'Seri!';
+    }
     else if (
       (user === 'batu' && botChoice === 'gunting') ||
       (user === 'gunting' && botChoice === 'kertas') ||
       (user === 'kertas' && botChoice === 'batu')
     ) {
-      await addPoint(msg.key.remoteJid, sender, 2, { outcome: 'win', txId: `suit-${msg.key.remoteJid}-${msg.key.id}` });
+      await addPoint(msg.key.remoteJid, sender, 2, { outcome: 'win', txId: `suit-${msg.key.remoteJid}-${msg.key.id}-win` });
       result = 'Kamu menang! (+2 poin)';
     }
     else {
-      await addPoint(msg.key.remoteJid, sender, 0, { outcome: 'loss', txId: `suit-${msg.key.remoteJid}-${msg.key.id}` });
+      await addPoint(msg.key.remoteJid, sender, 0, { outcome: 'loss', txId: `suit-${msg.key.remoteJid}-${msg.key.id}-loss` });
       result = 'Bot menang!';
     }
     await sock.sendMessage(msg.key.remoteJid, { text: `Kamu: ${user}\nBot: ${botChoice}\n${result}` }, { quoted: msg });

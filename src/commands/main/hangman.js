@@ -16,17 +16,17 @@ module.exports = {
     if (!games[id] || args[0] === 'start') {
       const word = WORDS[Math.floor(Math.random() * WORDS.length)];
       games[id] = { word, guessed: new Set(), wrong: 0 };
-      gameAnswers.register(id, (text, sender) => {
+      gameAnswers.register(id, async (text, sender) => {
         const g = games[id]; if (!g) return null;
         const guess = text.toLowerCase().trim().replace(/[^a-z]/g, '');
         if (!guess) return null;
-        if (guess === g.word) { delete games[id]; gameAnswers.clear(id); if (timers[id]) clearTimeout(timers[id]); addPoint(id, sender, 5).catch(() => {}); return `🎉 Benar! Katanya: ${g.word} (+5 poin)`; }
+        if (guess === g.word) { delete games[id]; gameAnswers.clear(id); if (timers[id]) clearTimeout(timers[id]); await addPoint(id, sender, 5); return `🎉 Benar! Katanya: ${g.word} (+5 poin)`; }
         if (guess.length === 1) {
           if (g.guessed.has(guess)) return '❌ Huruf itu udah ditebak!';
           g.guessed.add(guess);
           if (!g.word.includes(guess)) { g.wrong++; if (g.wrong >= MAX_WRONG) { const w = g.word; delete games[id]; gameAnswers.clear(id); if (timers[id]) clearTimeout(timers[id]); return `💀 Game over! Katanya: ${w}`; } return `❌ Salah! Sisa ${MAX_WRONG - g.wrong} kesempatan.`; }
           const display = g.word.split('').map(c => g.guessed.has(c) ? c : '_').join(' ');
-          if (!display.includes('_')) { delete games[id]; gameAnswers.clear(id); if (timers[id]) clearTimeout(timers[id]); addPoint(id, sender, 5).catch(() => {}); return `🎉 Benar! Katanya: ${g.word} (+5 poin)`; }
+          if (!display.includes('_')) { delete games[id]; gameAnswers.clear(id); if (timers[id]) clearTimeout(timers[id]); await addPoint(id, sender, 5); return `🎉 Benar! Katanya: ${g.word} (+5 poin)`; }
           return `✅ Ada! ${display} (sisa ${MAX_WRONG - g.wrong} kesempatan)`;
         }
         return '❌ Salah! Coba tebak huruf atau kata lengkap.';

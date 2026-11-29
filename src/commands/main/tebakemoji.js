@@ -23,10 +23,10 @@ module.exports = {
     if (!games[id] || args[0] === 'start') {
       const e = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
       games[id] = e;
-      gameAnswers.register(id, (text, sender) => {
+      gameAnswers.register(id, async (text, sender) => {
         if (text.toLowerCase().trim() !== e.answer.toLowerCase()) return '❌ Salah! Coba lagi.';
         delete games[id]; gameAnswers.clear(id); if (timers[id]) clearTimeout(timers[id]);
-        addPoint(id, sender, 3).catch(() => {});
+        await addPoint(id, sender, 3);
         return `🎉 Benar! Katanya: ${e.answer} (+3 poin)`;
       });
       if (timers[id]) clearTimeout(timers[id]);

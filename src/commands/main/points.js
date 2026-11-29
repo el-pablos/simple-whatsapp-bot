@@ -10,8 +10,7 @@ function key(jid) {
 async function addPoint(jid, user, amount = 1, { exp = true, outcome = null, txId } = {}) {
   const chatId = key(jid);
   const userId = key(user);
-  if (!chatId || !userId || !Number.isFinite(amount) || amount === 0) return;
-  if (Number.isFinite(amount) && amount < 0) return;
+  if (!chatId || !userId || !Number.isFinite(amount) || amount < 0) return;
 
   // Award EXP first (transactional). If it fails for registered players, abort points too.
   let expResult = null;

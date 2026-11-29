@@ -26,10 +26,10 @@ module.exports = {
     if (!games[id] || args[0] === 'start') {
       const f = FLAGS[Math.floor(Math.random() * FLAGS.length)];
       games[id] = f;
-      gameAnswers.register(id, (text, sender) => {
+      gameAnswers.register(id, async (text, sender) => {
         if (text.toLowerCase().trim() !== f.country.toLowerCase()) return '❌ Salah! Coba lagi.';
         delete games[id]; gameAnswers.clear(id); if (timers[id]) clearTimeout(timers[id]);
-        addPoint(id, sender, 4).catch(() => {});
+        await addPoint(id, sender, 4);
         return `🎉 Benar! Itu bendera ${f.country} (+4 poin)`;
       });
       if (timers[id]) clearTimeout(timers[id]);

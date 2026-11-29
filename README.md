@@ -110,7 +110,8 @@ Moonveil World adalah dunia RPG persisten di dalam bot. Pemain bisa daftar, teba
 - `.job pilih <id>` — pilih job
 - `.kerja` — kerja sesuai job (cooldown 4 jam)
 - `.heal` — istirahat pulihkan HP/stamina (cooldown 1 jam)
-- `.heal @user` — dokter merawat pemain lain (butuh job dokter)
+- `.heal @user` — dokter merawat pemain lain (butuh job dokter + persetujuan pasien via `.healconsent on`)
+- `.healconsent [on|off]` — atur persetujuan dirawat dokter
 
 ### Crafting & Equipment
 - `.craft <recipe>` — craft item dari resource
@@ -136,9 +137,14 @@ Moonveil World adalah dunia RPG persisten di dalam bot. Pemain bisa daftar, teba
 - `.dungeon` — masuk dungeon, lawan monster turn-based (cooldown 6 jam)
 
 ### Maling (Opt-in)
-- `.stealoptin` — toggle opt-in/opt-out jadi target maling
+- `.stealoptin [on|off]` — atur status opt-in sebagai target maling
 - `.maling @user` — curi MC dari pemain yang udah opt-in (max 50 MC, cooldown 6 jam)
 - Pemain yang belum opt-in **gak bisa dijadiin target**. Ini wajib buat lindungi pemain.
+
+### Dokter (Consent)
+- `.healconsent [on|off]` — atur persetujuan dirawat dokter
+- `.heal @user` — dokter merawat pemain yang sudah consent (butuh job dokter, cooldown 1 jam, stamina 15)
+- Pemain yang belum consent **gak bisa dirawat**. Mirip opt-in maling, ini lindungi pemain.
 
 ### Info & Sosial
 - `.rpg` — menu RPG lengkap

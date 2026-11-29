@@ -1,111 +1,100 @@
-// Moonveil RPG — Transaction engine terpusat.
-// Locking, rollback, idempotency, atomic persistence untuk semua mutasi ekonomi.
-
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { createHash, randomUUID } = require('node:crypto');
 const database = require('./database');
 
-const locks = new Map(); // jid → boolean
-const pendingTx = new Map(); // txId → { jids, fn, status }
+const queues = new Map();
+const META = '$moonveil';
+const NO_WRITE = Symbol('unchanged transaction');
 
-function acquireLock(jids) {
-  const sorted = [...new Set(jids)].sort();
-  for (const jid of sorted) {
-    if (locks.get(jid)) return false;
-  }
-  for (const jid of sorted) {
-    locks.set(jid, true);
-  }
-  return true;
-}
-
-function releaseLock(jids) {
-  for (const jid of [...new Set(jids)]) {
-    locks.delete(jid);
-  }
-}
-
-// Atomic transaction: load → mutate → save dalam satu operasi.
-// Jika fn throw, data gak tersimpan (rollback implisit).
-// txId untuk idempotency: txId yang sama gak dijalankan dua kali.
-async function atomic(dbName, jids, txId, fn) {
-  if (txId && pendingTx.has(txId)) {
-    return pendingTx.get(txId).result;
-  }
-
-  // Acquire locks (retry up to 50ms)
-  let locked = false;
-  for (let i = 0; i < 50; i++) {
-    locked = acquireLock(jids);
-    if (locked) break;
-    await new Promise(r => setTimeout(r, 1));
-  }
-  if (!locked) {
-    throw new Error('Gagal mengunci resource, coba lagi.');
-  }
-
+async function read(file) {
+  let raw;
   try {
-    const rawData = await database.load(dbName);
-    // Deep clone supaya mutasi fn gak bocor ke cache database
-    const data = JSON.parse(JSON.stringify(rawData));
-    const snapshot = JSON.parse(JSON.stringify(data)); // backup for rollback
-    const result = fn(data);
-    await database.save(dbName, data);
-    if (txId) pendingTx.set(txId, { result, status: 'done' });
-    return result;
+    raw = await fs.readFile(file, 'utf8');
   } catch (error) {
-    // Rollback: save snapshot (data yang belum dimutasi)
+    if (error.code === 'ENOENT') return {};
+    throw error;
+  }
+  const data = JSON.parse(raw);
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new TypeError('Penyimpanan RPG tidak valid.');
+  return data;
+}
+
+async function publish(file, data, { exclusive = false } = {}) {
+  const bytes = JSON.stringify(data);
+  const temp = `${file}.${randomUUID()}.tmp`;
+  const directory = await fs.open(path.dirname(file), 'r');
+  let handle, created = false, published = false;
+  try {
+    handle = await fs.open(temp, 'wx', 0o600);
+    created = true;
+    await handle.writeFile(bytes, 'utf8');
+    await handle.sync();
+    await handle.close();
+    handle = undefined;
+    if (exclusive) {
+      await fs.link(temp, file);
+      published = true;
+      await fs.unlink(temp);
+    } else {
+      await fs.rename(temp, file);
+    }
+    published = true;
+    await directory.sync();
+  } catch (error) {
+    if (published) {
+      // Rename happened. A blind rollback here could overwrite a committed operation.
+      // Retry by the same receipt; do not report success if durability is uncertain.
+      throw Object.assign(new Error('Status penyimpanan belum pasti; cek ulang transaksi.', { cause: error }), { code: 'COMMIT_UNCERTAIN' });
+    }
     try {
-      await database.save(dbName, snapshot);
-    } catch (e) { /* ignore rollback failure */ }
+      await handle?.close();
+      if (created) await fs.unlink(temp);
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], 'Transaksi gagal dan berkas draft tidak bisa dibersihkan.');
+    }
     throw error;
   } finally {
-    releaseLock(jids);
+    await directory.close();
   }
 }
 
-// Validator numerik ketat.
-function validateAmount(input, min = 1, max = 1000000) {
-  if (typeof input === 'string') {
-    // Tolak string campuran, desimal, huruf
-    if (!/^\d+$/.test(input.trim())) return null;
-    input = Number(input);
+function transactionId(msg, operation) {
+  const { remoteJid, participant, id } = msg?.key || {};
+  if (!remoteJid || !id) return null;
+  return JSON.stringify([operation, remoteJid, participant || '', id]);
+}
+
+async function atomic(dbName, _jids, txId, fn) {
+  const file = path.resolve(database.getFilePath(dbName));
+  const previous = queues.get(file) || Promise.resolve();
+  const run = previous.then(async () => {
+    // Baseline JSON is parsed anew; nothing touches the live file before rename.
+    const state = await read(file);
+    const key = txId ? createHash('sha256').update(String(txId)).digest('hex') : null;
+    const receipt = key && state[META]?.receipts?.[key];
+    if (receipt) return receipt.result;
+    const result = await fn(state);
+    if (result?.[NO_WRITE]) return result.value;
+    if (key) ((state[META] ||= {}).receipts ||= {})[key] = { result };
+    await publish(file, state);
+    database.invalidate(dbName);
+    return result;
+  });
+  const tail = run.then(() => {}, () => {});
+  queues.set(file, tail);
+  try {
+    return await run;
+  } finally {
+    if (queues.get(file) === tail) queues.delete(file);
   }
-  if (typeof input !== 'number') return null;
-  if (!Number.isFinite(input)) return null; // tolak NaN, Infinity
-  if (!Number.isInteger(input)) return null; // tolak desimal
-  if (input < min || input > max) return null;
-  if (!Number.isSafeInteger(input)) return null; // tolak overflow
-  return input;
 }
 
-// Migrasi schema pemain lama: tambah field baru tanpa hapus data lama.
-function migratePlayer(player) {
-  if (!player) return null;
-  const defaults = {
-    bank: 0,
-    stealOptIn: false,
-    equipment: {},
-    pet: null,
-    stats: { gather: 0, craft: 0, quest: 0, steal: 0, heal: 0, trade: 0 },
-    wins: 0, losses: 0, draws: 0, streak: 0,
-    achievements: [],
-    rank: 'Novice'
-  };
-  for (const [key, value] of Object.entries(defaults)) {
-    if (player[key] === undefined) player[key] = value;
-  }
-  if (!player.cooldowns) player.cooldowns = {};
-  if (!player.inventory) player.inventory = {};
-  return player;
+function unchanged(value) { return { [NO_WRITE]: true, value }; }
+
+async function backup(file, snapshot) {
+  try { await publish(`${file}.pre-v1.bak`, snapshot, { exclusive: true }); }
+  catch (error) { if (error.code !== 'EEXIST') throw error; }
 }
 
-// Rank berdasarkan level.
-function getRank(level) {
-  if (level >= 50) return 'Legend';
-  if (level >= 30) return 'Master';
-  if (level >= 20) return 'Expert';
-  if (level >= 10) return 'Adept';
-  if (level >= 5) return 'Apprentice';
-  return 'Novice';
-}
-
-module.exports = { atomic, validateAmount, migratePlayer, getRank, acquireLock, releaseLock };
+module.exports = { atomic, read, transactionId, unchanged, backup, META };

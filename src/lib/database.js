@@ -40,6 +40,10 @@ class Database {
     cache.setJson(filePath, data);
   }
 
+  invalidate(dbName) {
+    cache.invalidate(this.getFilePath(dbName));
+  }
+
   /**
    * Get specific data from database
    */

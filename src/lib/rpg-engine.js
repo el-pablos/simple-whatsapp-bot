@@ -1,9 +1,10 @@
 // Moonveil World — RPG engine persisten.
-// Semua data pemain disimpan per JID di rpg-users.json, grup-independent.
+// Data pemain dan metadata ekonomi berbagi satu snapshot rpg-user.json.
 // Mata uang: Mooncoin (MC). Terpisah dari poin chat/game.
 
 const database = require('./database');
-const config = require('../../config');
+const tx = require('./rpg-transaction');
+const { getSender } = require('./permissions');
 
 const MS_PER_HOUR = 3600000;
 const MS_PER_DAY = 86400000;
@@ -83,38 +84,88 @@ function defaultPlayer() {
     cooldowns: {},
     stealOptIn: false, // maling: pemain harus setuju bisa dijadiin target
     stats: { gather: 0, craft: 0, quest: 0, steal: 0, heal: 0, trade: 0 },
-    wins: 0, losses: 0, draws: 0, streak: 0,
+    wins: 0, losses: 0, draws: 0, streak: 0, achievements: [],
     createdAt: Date.now()
   };
 }
 
 async function load() {
-  return await database.load('rpgUser');
+  const { [tx.META]: _, ...players } = await tx.read(database.getFilePath('rpgUser'));
+  for (const p of Object.values(players)) migratePlayer(p);
+  return players;
 }
 
 async function save(data) {
-  database.save('rpgUser', data);
+  return mutate(null, state => {
+    for (const key of Object.keys(state)) if (key !== tx.META) delete state[key];
+    Object.assign(state, data);
+  });
 }
 
 async function getPlayer(jid) {
-  const data = await load();
-  return data[jid] || null;
+  const state = await tx.read(database.getFilePath('rpgUser'));
+  return jid !== tx.META && Object.hasOwn(state, jid) ? migratePlayer(state[jid]) : null;
 }
 
-async function register(jid) {
-  const data = await load();
-  if (data[jid]) return { ok: false, message: 'Kamu udah terdaftar di Moonveil World.' };
-  data[jid] = defaultPlayer();
-  await save(data);
-  return { ok: true, player: data[jid] };
+function register(jid, msg) {
+  return mutate(tx.transactionId(msg, 'rpgdaftar'), state => {
+    if (Object.hasOwn(state, jid)) return tx.unchanged({ ok: false, message: 'Kamu udah terdaftar di Moonveil World.' });
+    return { ok: true, player: state[jid] = defaultPlayer() };
+  });
 }
 
-async function updatePlayer(jid, updates) {
-  const data = await load();
-  if (!data[jid]) return null;
-  Object.assign(data[jid], updates);
-  await save(data);
-  return data[jid];
+function updatePlayer(jid, updates) {
+  return mutate(null, state => (jid !== tx.META && Object.hasOwn(state, jid)) ? Object.assign(state[jid], updates) : tx.unchanged(null));
+}
+
+function unchanged(text, extras) {
+  return tx.unchanged({ ...extras, text });
+}
+
+function validPlayer(p) {
+  for (const field of ['money', 'bank', 'level', 'exp', 'hp', 'maxHp', 'stamina', 'maxStamina']) {
+    if (validateAmount(p[field], field === 'level' ? 1 : 0, Number.MAX_SAFE_INTEGER) !== p[field]) {
+      throw new RangeError('Saldo atau nilai RPG di luar batas.');
+    }
+  }
+  for (const qty of Object.values(p.inventory)) {
+    if (!Number.isSafeInteger(qty) || qty < 1) throw new RangeError('Jumlah inventory di luar batas.');
+  }
+}
+
+function mutate(id, apply) {
+  return tx.atomic('rpgUser', [], id, async state => {
+    let meta = state[tx.META];
+    if (meta?.schema !== 1) {
+      if (meta?.schema !== undefined) throw new Error('Versi data RPG tidak didukung.');
+      const guildFile = database.getFilePath('rpgGuilds');
+      const guilds = await tx.read(guildFile);
+      const players = Object.keys(state).filter(key => key !== tx.META);
+      if (players.length) await tx.backup(database.getFilePath('rpgUser'), state);
+      if (Object.keys(guilds).length) await tx.backup(guildFile, guilds);
+      meta = state[tx.META] = { ...meta, schema: 1, guilds, listings: {} };
+    }
+    for (const [jid, p] of Object.entries(state)) if (jid !== tx.META) migratePlayer(p);
+    const result = await apply(state, meta);
+    for (const [jid, p] of Object.entries(state)) if (jid !== tx.META) validPlayer(p);
+    return result;
+  });
+}
+
+async function command(sock, msg, operation, apply) {
+  const jid = msg.key.remoteJid;
+  const sender = getSender(msg);
+  let reply;
+  try {
+    reply = await mutate(tx.transactionId(msg, operation), (state, meta) => {
+      if (!sender || sender === tx.META || !Object.hasOwn(state, sender)) return unchanged('Kamu belum terdaftar. Ketik *.rpgdaftar* dulu.');
+      return apply(state[sender], state, meta, sender);
+    });
+  } catch (error) {
+    if (!(error instanceof RangeError)) console.error('Penyimpanan RPG gagal:', error.code || error.name);
+    reply = { text: error instanceof RangeError ? error.message : 'Penyimpanan RPG gagal. Cek status sebelum mengulangi.' };
+  }
+  return sock.sendMessage(jid, reply, { quoted: msg });
 }
 
 function isOnCooldown(player, action) {
@@ -198,28 +249,18 @@ function validateAmount(input, min = 1, max = 1000000) {
     if (!/^\d+$/.test(input.trim())) return null;
     input = Number(input);
   }
-  if (typeof input !== 'number') return null;
-    if (!Number.isInteger(input)) return null;
-  if (input < min || input > max) return null;
   if (!Number.isSafeInteger(input)) return null;
+  if (input < min || input > max) return null;
   return input;
 }
 
 // Migrasi schema pemain lama.
 function migratePlayer(player) {
   if (!player) return null;
-  if (player.bank === undefined) player.bank = 0;
-  if (player.stealOptIn === undefined) player.stealOptIn = false;
-  if (!player.equipment) player.equipment = {};
-  if (player.pet === undefined) player.pet = null;
-  if (!player.stats) player.stats = { gather: 0, craft: 0, quest: 0, steal: 0, heal: 0, trade: 0 };
-  if (player.wins === undefined) player.wins = 0;
-  if (player.losses === undefined) player.losses = 0;
-  if (player.draws === undefined) player.draws = 0;
-  if (player.streak === undefined) player.streak = 0;
-  if (player.achievements === undefined) player.achievements = [];
-  if (!player.cooldowns) player.cooldowns = {};
-  if (!player.inventory) player.inventory = {};
+  const defaults = defaultPlayer();
+  for (const [field, value] of Object.entries(defaults)) if (player[field] === undefined) player[field] = value;
+  player.stats = { ...defaults.stats, ...player.stats };
+  for (const field of ['equipment', 'inventory', 'cooldowns']) player[field] ??= {};
   return player;
 }
 
@@ -236,7 +277,7 @@ module.exports = {
   MS_PER_HOUR, MS_PER_DAY, COOLDOWNS, RESOURCES, SHOP_ITEMS, JOBS,
   MAX_STEAL: 50, STEAL_FAIL_CHANCE: 0.4,
   expForLevel, defaultPlayer,
-  load, save, getPlayer, register, updatePlayer,
+  load, save, getPlayer, register, updatePlayer, mutate, command, unchanged,
   isOnCooldown, cooldownLeft, setCooldown,
   addExp, addItem, removeItem, hasStamina, useStamina, heal, formatTime,
   validateAmount, migratePlayer, getRank

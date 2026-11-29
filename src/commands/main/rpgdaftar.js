@@ -4,21 +4,7 @@
 const rpg = require('../../lib/rpg-engine');
 const theme = require('../../lib/biblical-theme');
 const { getSender } = require('../../lib/permissions');
-const config = require('../../../config');
 
-function needRegister(sock, jid, msg, player) {
-  if (!player) {
-    sock.sendMessage(jid, { text: 'Kamu belum terdaftar di Moonveil World. Ketik *.rpgdaftar* dulu.' }, { quoted: msg });
-    return true;
-  }
-  return false;
-}
-
-function cooldownMsg(action, player) {
-  const left = rpg.cooldownLeft(player, action);
-  if (left > 0) return `⏳ Tunggu ${rpg.formatTime(left)} lagi buat ${action}.`;
-  return null;
-}
 
 // === .rpgdaftar ===
 module.exports = {
@@ -28,9 +14,8 @@ module.exports = {
   async execute(sock, msg, args) {
     const jid = msg.key.remoteJid;
     const sender = getSender(msg);
-    const player = await rpg.getPlayer(sender);
-    if (player) return sock.sendMessage(jid, { text: 'Kamu udah terdaftar di Moonveil World.' }, { quoted: msg });
-    const result = await rpg.register(sender);
+    const result = await rpg.register(sender, msg);
+    if (!result.ok) return sock.sendMessage(jid, { text: result.message }, { quoted: msg });
     return sock.sendMessage(jid, {
       text: [
         theme.banner(),

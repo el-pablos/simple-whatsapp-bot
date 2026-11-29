@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ongbak-games-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'moonveil-games-'));
 const database = require('../src/lib/database');
 database.basePath = dir;
 

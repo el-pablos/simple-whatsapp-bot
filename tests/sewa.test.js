@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ongbak-sewa-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'moonveil-sewa-'));
 const database = require('../src/lib/database');
 database.basePath = dir;
 const sewa = require('../src/lib/sewa');

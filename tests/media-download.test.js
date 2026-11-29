@@ -120,7 +120,7 @@ test('YouTube downloader accepts HTTPS single videos, not playlists or channels'
 });
 
 test('.yt returns downloaded video bytes and cleans up its download', async t => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ongbak-yt-test-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'moonveil-yt-test-'));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'video.mp4');
   await fs.writeFile(file, mp4);

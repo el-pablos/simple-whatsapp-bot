@@ -433,8 +433,8 @@ async function handleMessage(sock, msg, type) {
   }
 }
 
-async function startBot() {
-  const { state, saveCreds } = await useMultiFileAuthState(config.sessionName);
+async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, versionFor = fetchLatestBaileysVersion } = {}) {
+  const { state, saveCreds } = await auth(config.sessionName);
   let options;
   try {
     options = pairingOptions({
@@ -451,12 +451,12 @@ async function startBot() {
 
   let version;
   try {
-    ({ version } = await fetchLatestBaileysVersion());
+    ({ version } = await versionFor());
   } catch (error) {
     console.warn('Could not fetch latest Baileys version:', error.message);
   }
 
-  const sock = makeWASocket({
+  const sock = socket({
     ...(version ? { version } : {}),
     auth: state,
     // WhatsApp validates the companion OS for phone linking, not the bot's display name.
@@ -528,7 +528,7 @@ async function startBot() {
       if (reconnectTimer) clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(() => {
         reconnectTimer = null;
-        startBot().catch(error => console.error('Reconnect failed:', error.message));
+        startBot({ auth, socket, versionFor }).catch(error => console.error('Reconnect failed:', error.message));
       }, delay);
       return;
     }
@@ -605,15 +605,26 @@ async function startBot() {
     if (type && type !== 'notify') return;
     // Diproses paralel per pesan. Kalau serial, satu command download yang lama
     // bakal nahan semua pesan lain (bot keliatan "nge-hang" di grup rame).
-    for (const message of messages || []) {
+    await Promise.all((messages || []).map(message =>
       handleMessage(sock, message, type).catch(error => {
         console.error('Error processing message:', error?.message || error);
         performanceMonitor.recordError(error, 'message_processing');
-      });
-    }
+      })
+    ));
   });
 
   return sock;
+}
+
+async function stopBackground() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+  clearBackgroundIntervals();
+  performanceMonitor.stop();
+  connectionHealth.stopMonitoring();
+  await commandLoader.shutdown();
 }
 
 async function shutdown(exitCode = 0) {
@@ -621,14 +632,7 @@ async function shutdown(exitCode = 0) {
   shuttingDown = true;
 
   console.log(chalk.yellow('\nShutting down bot...'));
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
-  clearBackgroundIntervals();
-  commandLoader.shutdown();
-  performanceMonitor.stop();
-  connectionHealth.stopMonitoring();
+  await stopBackground();
 
   await database.flush();
   await cache.shutdown();
@@ -638,22 +642,20 @@ async function shutdown(exitCode = 0) {
   process.exit(exitCode);
 }
 
-// Penjaga terakhir biar bot gak mati gara-gara satu promise gagal.
-// Node versi baru bakal nge-throw kalau ada rejection gak ke-handle, jadi ditangkap di sini.
-process.on('unhandledRejection', (reason) => {
-  console.error('Unhandled rejection:', reason instanceof Error ? reason.stack || reason.message : reason);
-});
+if (require.main === module) {
+  process.on('unhandledRejection', reason => {
+    console.error('Unhandled rejection:', reason instanceof Error ? reason.stack || reason.message : reason);
+  });
+  process.on('uncaughtException', error => {
+    console.error('Uncaught exception:', error.stack || error.message);
+    process.exit(1);
+  });
+  process.once('SIGINT', () => shutdown());
+  process.once('SIGTERM', () => shutdown());
+  startBot().catch(error => {
+    console.error(chalk.red('Failed to start bot:'), error);
+    process.exitCode = 1;
+  });
+}
 
-process.on('uncaughtException', (error) => {
-  console.error('Uncaught exception:', error.stack || error.message);
-  // Keluar kode 1 biar pm2 restart dengan state bersih, gak lanjut pakai state rusak.
-  process.exit(1);
-});
-
-process.once('SIGINT', () => shutdown());
-process.once('SIGTERM', () => shutdown());
-
-startBot().catch(error => {
-  console.error(chalk.red('Failed to start bot:'), error);
-  process.exitCode = 1;
-});
+module.exports = { startBot, stopBackground };

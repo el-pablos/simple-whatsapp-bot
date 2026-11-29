@@ -321,11 +321,12 @@ class CommandLoader {
   /**
    * Shutdown command loader
    */
-  shutdown() {
+  async shutdown() {
     console.log('Command Loader: Shutting down...');
     
     if (this.watcher) {
-      this.watcher.close();
+      await this.watcher.close();
+      this.watcher = null;
     }
     
     this.unloadAllCommands();

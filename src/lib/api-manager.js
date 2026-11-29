@@ -62,7 +62,7 @@ class ApiManager {
       baseURL: 'https://api.coingecko.com/api/v3',
       headers: {
         'Accept': 'application/json',
-        'User-Agent': 'OngBak-Bot/1.0'
+        'User-Agent': 'Moonveil-Bot/2.0'
       }
     }));
 

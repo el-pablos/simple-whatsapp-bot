@@ -1,6 +1,6 @@
 const axios = require('axios');
 
-const USER_AGENT = 'OngBak-Bot/1.1 (https://github.com/rickyzakariap/simple-whatsapp-bot)';
+const USER_AGENT = 'Moonveil-Bot/2.0 (https://github.com/el-pablos/simple-whatsapp-bot)';
 
 module.exports = {
   name: 'wikimedia',

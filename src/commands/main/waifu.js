@@ -8,7 +8,7 @@ module.exports = {
     try {
       const { data } = await axios.get('https://nekos.best/api/v2/neko', {
         timeout: 10000,
-        headers: { 'User-Agent': 'OngBak-Bot/1.1' }
+        headers: { 'User-Agent': 'Moonveil-Bot/2.0' }
       });
       const url = data?.results?.[0]?.url;
       if (!url) throw new Error('No image URL returned');

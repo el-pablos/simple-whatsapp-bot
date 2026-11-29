@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🤖 OngBak-Bot
+# 🤖 Moonveil
 
 **Bot WhatsApp multi-device buat kelola grup — welcome otomatis, game seru, poin dan statistik pesan member, admin tools lengkap.**
 
@@ -13,7 +13,7 @@
 
 *[Deskripsi](#-deskripsi-proyek) • [Fitur](#-fitur-unggulan) • [Arsitektur](#%EF%B8%8F-arsitektur-proyek) • [Install](#-cara-install) • [PM2](#-jalanin-di-produksi-dengan-pm2) • [Kontributor](#-kontributor)*
 
-<img src="docs/ss/ss-pm2.png" alt="OngBak-Bot jalan di PM2" width="720"/>
+<img src="docs/ss/ss-pm2.png" alt="Moonveil jalan di PM2" width="720"/>
 
 </div>
 
@@ -21,7 +21,7 @@
 
 ## 📖 Deskripsi Proyek
 
-**OngBak-Bot** itu bot WhatsApp buat ngelola grup, dibangun di atas [Baileys](https://github.com/WhiskeySockets/Baileys) 6.7.24 — library WebSocket yang ngikutin protokol WhatsApp Web. Jadi botnya jalan pakai **nomor WA biasa**: tautkan sekali pakai pairing code (default) atau QR. Gak perlu Business API, gak perlu bayar Meta, gak perlu ribet verifikasi bisnis.
+**Moonveil** itu bot WhatsApp buat ngelola grup, dibangun di atas [Baileys](https://github.com/WhiskeySockets/Baileys) 6.7.24 — library WebSocket yang ngikutin protokol WhatsApp Web. Jadi botnya jalan pakai **nomor WA biasa**: tautkan sekali pakai pairing code (default) atau QR. Gak perlu Business API, gak perlu bayar Meta, gak perlu ribet verifikasi bisnis.
 
 Bot ini dirancang buat skenario **grup komunitas / grup hangout** yang biasanya cuma butuh tiga hal:
 
@@ -393,7 +393,7 @@ npm start
 - **Pairing code (default):** isi `PAIRING_PHONE` di `.env` dengan nomor akun WhatsApp bot dalam format internasional. Jalankan `npm start` di terminal pribadi. Di HP, buka **WhatsApp → Perangkat tertaut → Tautkan perangkat → Tautkan dengan nomor telepon**, lalu masukkan kode dari terminal.
 - **QR code:** set `PAIRING_MODE=qr` di `.env`, jalankan `npm start`, lalu scan QR lewat **Perangkat tertaut → Tautkan perangkat**. `PAIRING_PHONE` gak diperlukan.
 
-Bot baru tertaut kalau terminal menampilkan `OngBak-Bot is ready!` (nama menyesuaikan `BOT_NAME`). Keluar dengan `Ctrl+C`, lalu lanjutkan lewat PM2. Restart pakai sesi tersimpan di `session/`, tanpa minta kode ulang. Jangan unggah kode, QR aktif, atau file sesi.
+Bot baru tertaut kalau terminal menampilkan `Moonveil is ready!` (nama menyesuaikan `BOT_NAME`). Keluar dengan `Ctrl+C`, lalu lanjutkan lewat PM2. Restart pakai sesi tersimpan di `session/`, tanpa minta kode ulang. Jangan unggah kode, QR aktif, atau file sesi.
 
 <div align="center">
 <img src="docs/ss/ss-boot.png" alt="Contoh log startup WhatsApp" width="620"/>
@@ -415,7 +415,7 @@ pm2 start ecosystem.config.js
 
 # Cek status & log
 pm2 list
-pm2 logs ongbak-bot
+pm2 logs moonveil-bot
 
 # Biar hidup lagi kalau VPS restart
 pm2 save
@@ -424,7 +424,7 @@ pm2 startup   # ikuti perintah yang muncul
 
 <div align="center">
 <img src="docs/ss/ss-pm2.png" alt="PM2 status" width="720"/>
-<p><i>Status PM2: proses <code>ongbak-bot</code> online, memori ±123MB, tanpa restart paksa.</i></p>
+<p><i>Status PM2: proses <code>moonveil-bot</code> online, memori ±123MB, tanpa restart paksa.</i></p>
 </div>
 
 Isi `ecosystem.config.js` dan alasannya:
@@ -453,8 +453,8 @@ Mau lihat kesehatan bot dari WhatsApp? Kirim `.performance` — bot lapor uptime
 |---|---|---|---|
 | `OWNER_NUMBER` | ✅ | — | nomor HP pemilik, format internasional tanpa `+`. Jadi owner penuh. |
 | `OWNER_JIDS` | ❌ | kosong | JID tambahan (misal LID), pisah koma |
-| `BOT_NAME` | ❌ | `OngBak-Bot` | nama yang muncul di log |
-| `OWNER_NAME` | ❌ | `Ong-Bak` | tampil di `.owner` |
+| `BOT_NAME` | ❌ | `Moonveil` | nama yang muncul di log |
+| `OWNER_NAME` | ❌ | `Moonveil` | tampil di `.owner` |
 | `OWNER_GITHUB` | ❌ | `rickyzakariap` | username GitHub di `.owner` |
 | `COMMAND_PREFIX` | ❌ | `.` | prefix command |
 | `PAIRING_MODE` | ❌ | `code` | `code` atau `qr`; cuma dibaca saat belum ada sesi tertaut |
@@ -573,7 +573,7 @@ Cek nomor internasional di `PAIRING_PHONE`, lalu jalankan ulang `npm start` dari
 <details>
 <summary><b>Bot diam, gak jawab command</b></summary>
 
-Cek `pm2 logs ongbak-bot`. Kalau WhatsApp di HP mengonfirmasi sesi sudah logout, hentikan PM2, pindahkan folder sesi lama ke cadangan privat, lalu tautkan ulang dari terminal. Kalau `Max reconnect attempts`, cek jaringan sebelum menjalankan `pm2 restart ongbak-bot`.
+Cek `pm2 logs moonveil-bot`. Kalau WhatsApp di HP mengonfirmasi sesi sudah logout, hentikan PM2, pindahkan folder sesi lama ke cadangan privat, lalu tautkan ulang dari terminal. Kalau `Max reconnect attempts`, cek jaringan sebelum menjalankan `pm2 restart moonveil-bot`.
 </details>
 
 <details>
@@ -670,7 +670,7 @@ git push origin main
 
 <div align="center">
 
-**OngBak-Bot** · dibuat dengan ☕ dan sedikit obsesi ke stabilitas
+**Moonveil** · dibuat dengan ☕ dan sedikit obsesi ke stabilitas
 
 *[lapor bug](https://github.com/el-pablos/simple-whatsapp-bot/issues) · [fork](https://github.com/el-pablos/simple-whatsapp-bot/fork) · [bintang](https://github.com/el-pablos/simple-whatsapp-bot/stargazers)*
 

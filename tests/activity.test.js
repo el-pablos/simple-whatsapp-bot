@@ -17,7 +17,7 @@ const lid = '100001@lid';
 const member = '628110000002@s.whatsapp.net';
 let dir;
 test.before(async () => {
-  dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ongbak-activity-'));
+  dir = await fs.mkdtemp(path.join(os.tmpdir(), 'moonveil-activity-'));
   db.basePath = dir;
 });
 test.after(async () => {

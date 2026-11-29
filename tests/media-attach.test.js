@@ -8,7 +8,7 @@ const Module = require('node:module');
 const { setTimeout: delay } = require('node:timers/promises');
 const { EventEmitter } = require('node:events');
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ongbak-attach-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'moonveil-attach-'));
 const ff = require('ffmpeg-static');
 const run = (...args) => execFileSync(ff, ['-hide_banner', '-loglevel', 'error', ...args], { timeout: 8000 });
 run('-f', 'lavfi', '-i', 'color=c=teal:s=64x64:d=0.1', '-frames:v', '1', path.join(dir, 'in.png'));

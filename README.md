@@ -495,7 +495,7 @@ Yang dites (semua beneran jalan, bukan tempelan):
 
 ---
 
-## 📚 Semua Command (62)
+## 📚 Semua Command (126)
 
 <div align="center">
 <img src="docs/ss/ss-help.png" alt="Metadata command" width="620"/>
@@ -608,7 +608,7 @@ Cek `pm2 logs`. Kalau `Logged out`, itu bukan crash — itu sinyal harus scan QR
 |---|---|
 | Total baris JS (tanpa `node_modules`) | ±6.700 |
 | Modul inti `src/lib` | 17 file |
-| Command di `src/commands/main` | 64 |
+| Command di `src/commands/main` | 126 |
 | File database JSON | 10 |
 | Tes otomatis | `npm test` |
 | Dependensi runtime | 10 |
@@ -676,35 +676,47 @@ git push origin main
 
 </div>
 
-### 🎮 Game Baru (36 total)
-| Game | Command | Poin |
-|---|---|---|
-| Family 100 | `.family100 start` | +5 per jawaban |
-| Cak Lontong | `.caklontong start` | +5 |
-| Tebak Gambar | `.tebakgambar start` | +4 |
-| Tebak Bendera | `.tebakbendera start` | +4 |
-| Tebak Hewan | `.tebakhewan start` | +3 |
-| Siapa Aku | `.siapaaku start` | +4 |
-| Teka-teki | `.tekateki start` | +3 |
-| Hangman | `.hangman start` | +5 |
-| TOD | `.tod truth/dare` | — |
-| Tebak Bom | `.tebakbom start` | +5 |
-| Tebak Anime | `.tebakanime start` | +4 |
-| Tebak Lagu | `.tebaklagu start` | +4 |
-| Suit PvP | `.suitpvp @user` | +3 |
-| Tebak Logo | `.tebaklogo start` | +4 |
-| Tebak Emoji | `.tebakemoji start` | +3 |
-| Tebak Negara | `.tebaknegara start` | +4 |
-| Tebak Film | `.tebakfilm start` | +4 |
-| Tebak Lirik | `.tebaklirik start` | +4 |
-| Susun Kata | `.susunkata start` | +3 |
-| Tebak Kimia | `.tebakkimia start` | +4 |
-| Casino | `.casino ganjil/genap` | +3 |
-| Slot | `.slot` | +2~+20 |
-| Dadu | `.dadu` | +2 (angka 6) |
-| Roulette | `.roulette merah/hitam/hijau` | +2~+10 |
-| Connect 4 | `.connect4 start` | +5 |
-| Tebak Kalimat | `.tebakkalimat start` | +3 |
-| Cak Adual | `.cakadual` | +1 |
-| Tebak Bendera 2 | `.tebakbendera2 start` | +4 |
+### 🎮 Mini-Game (35 unik berdasarkan gameplay)
+
+Setiap game memberikan EXP ke RPG engine. Game dengan outcome menang/kalah mengupdate W/L/D dan streak.
+
+| Game | Command | Poin | EXP | Win/Loss |
+|---|---|---|---|---|
+| Quiz | `.quiz start` | +3 | +3 | — |
+| Tebak Angka | `.tebakangka` | +3 | +3 | — |
+| Tebak Kata | `.tebakkata` | +2 | +2 | — |
+| Math | `.math` | +3 | +3 | — |
+| Siapa Aku | `.siapaaku` | +4 | +4 | — |
+| Cak Lontong | `.caklontong` | +5 | +5 | — |
+| Teka-teki | `.tekateki` | +3 | +3 | — |
+| Family 100 | `.family100` | +5 | +5 | — |
+| Hangman | `.hangman` | +5 | +5 | — |
+| Tebak Gambar | `.tebakgambar` | +4 | +4 | — |
+| Tebak Bendera | `.tebakbendera` | +4 | +4 | — |
+| Tebak Hewan | `.tebakhewan` | +3 | +3 | — |
+| Tebak Anime | `.tebakanime` | +4 | +4 | — |
+| Tebak Karakter | `.tebakchara` | +4 | +4 | — |
+| Tebak Logo | `.tebaklogo` | +4 | +4 | — |
+| Tebak Emoji | `.tebakemoji` | +3 | +3 | — |
+| Tebak Negara | `.tebaknegara` | +4 | +4 | — |
+| Tebak Film | `.tebakfilm` | +4 | +4 | — |
+| Tebak Lagu | `.tebaklagu` | +4 | +4 | — |
+| Tebak Lirik | `.tebaklirik` | +4 | +4 | — |
+| Tebak Kalimat | `.tebakkalimat` | +3 | +3 | — |
+| Tebak Kimia | `.tebakkimia` | +4 | +4 | — |
+| Tebak Bom | `.tebakbom` | +5 | +5 | — |
+| Sambung Kata | `.skata` | — | — | — |
+| Cak Dua | `.cakadual` | +1 | +1 | — |
+| Tic-Tac-Toe | `.tictactoe` | +3 | +3 | Win/Loss |
+| Connect 4 | `.connect4` | +5 | +5 | Win/Loss |
+| Suit vs Bot | `.suit` | +2 | +2 | Win/Loss |
+| Suit PvP | `.suitpvp @user` | +3 | +3 | Win/Loss |
+| Casino | `.casino` | +3 | +3 | Win/Loss |
+| Slot | `.slot` | +2~+20 | +2~+20 | Win/Loss |
+| Dadu | `.dadu` | +2 | +2 | Win/Loss |
+| Roulette | `.roulette` | +2~+10 | +2~+10 | Win/Loss |
+| TOD | `.tod` | — | — | — |
+| Werewolf | `.ww` | — | — | Win/Loss |
+
+**Achievement**: firstWin, streak3, streak5, streak10, wins10, wins50 — otomatis terbuka saat mencapai milestone.
 

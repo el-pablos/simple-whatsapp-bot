@@ -455,7 +455,7 @@ Mau lihat kesehatan bot dari WhatsApp? Kirim `.performance` — bot lapor uptime
 | `OWNER_JIDS` | ❌ | kosong | JID tambahan (misal LID), pisah koma |
 | `BOT_NAME` | ❌ | `Moonveil` | nama yang muncul di log |
 | `OWNER_NAME` | ❌ | `Moonveil` | tampil di `.owner` |
-| `OWNER_GITHUB` | ❌ | `rickyzakariap` | username GitHub di `.owner` |
+| `OWNER_GITHUB` | ❌ | `el-pablos` | username GitHub di `.owner` |
 | `COMMAND_PREFIX` | ❌ | `.` | prefix command |
 | `PAIRING_MODE` | ❌ | `code` | `code` atau `qr`; cuma dibaca saat belum ada sesi tertaut |
 | `PAIRING_PHONE` | Untuk pairing code | kosong | nomor WhatsApp bot, bukan nomor owner; format internasional |

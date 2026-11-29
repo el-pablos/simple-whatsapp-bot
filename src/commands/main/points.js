@@ -7,7 +7,7 @@ function key(jid) {
   return normalizeJid(jid) || String(jid || '');
 }
 
-async function addPoint(jid, user, amount = 1, { exp = true, txId } = {}) {
+async function addPoint(jid, user, amount = 1, { exp = true, outcome = null, txId } = {}) {
   const chatId = key(jid);
   const userId = key(user);
   if (!chatId || !userId || !Number.isFinite(amount) || amount === 0) return;
@@ -25,7 +25,7 @@ async function addPoint(jid, user, amount = 1, { exp = true, txId } = {}) {
     // Integrasi game → RPG EXP. Best-effort: kegagalan RPG-nya jangan balasin game point.
     try {
       const { awardPlay } = require('../../lib/game-reward');
-      await awardPlay(userId, { amount, category: 'game', txId });
+      await awardPlay(userId, { amount, outcome, category: 'game', txId });
     }
     catch (error) { console.error('RPG EXP error:', error.message); }
   }

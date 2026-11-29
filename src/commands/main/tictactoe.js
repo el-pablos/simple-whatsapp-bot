@@ -108,7 +108,7 @@ module.exports = {
           ? 'Seri!'
           : `Menang: ${games[id].turn} (@${games[id].players[playerIndex].split('@')[0]}) (+${config.games.tictactoe.pointsForWin} poin)`;
         if (win !== 'draw') {
-          await addPoint(id, games[id].players[playerIndex], config.games.tictactoe.pointsForWin);
+          await addPoint(id, games[id].players[playerIndex], config.games.tictactoe.pointsForWin, { outcome: 'win', txId: `ttt-${id}-${msg.key.id}` });
         }
         text += `\n${render(games[id].board)}`;
         cleanupGame(id);

@@ -122,16 +122,52 @@ function unchanged(text, extras) {
   return tx.unchanged({ ...extras, text });
 }
 
-// Game → RPG EXP. Satu pesan WA = satu reward (idempotent via receipt).
+// Game → RPG EXP + stats. Satu pesan WA = satu reward (idempotent via receipt).
+// outcome: 'win' | 'loss' | 'draw' | null (null = participation/trivia correct).
 // Poin chat/game gak disentuh di sini; addPoint yang handle itu.
-async function awardPlay(jid, { amount = 5, txId } = {}) {
+const ACHIEVEMENTS = {
+  firstWin: { id: 'firstWin', label: '🏆 Kemenangan Pertama', check: p => p.wins >= 1 },
+  streak3: { id: 'streak3', label: '🔥 Streak 3', check: p => p.streak >= 3 },
+  streak5: { id: 'streak5', label: '⚡ Streak 5', check: p => p.streak >= 5 },
+  streak10: { id: 'streak10', label: '🌟 Streak 10', check: p => p.streak >= 10 },
+  wins10: { id: 'wins10', label: '⚔️ Veteran 10 Win', check: p => p.wins >= 10 },
+  wins50: { id: 'wins50', label: '👑 Champion 50 Win', check: p => p.wins >= 50 },
+};
+
+async function awardPlay(jid, { amount = 5, outcome = null, txId } = {}) {
   if (!jid || !Number.isSafeInteger(amount) || amount <= 0) return null;
   return mutate(txId ?? null, state => {
     const player = state[jid];
     if (!player) return tx.unchanged({ awarded: false, reason: 'not-registered' });
+    const before = { wins: player.wins, losses: player.losses, draws: player.draws, streak: player.streak };
+    if (outcome === 'win') { player.wins++; player.streak++; }
+    else if (outcome === 'loss') { player.losses++; player.streak = 0; }
+    else if (outcome === 'draw') { player.draws++; }
     const leveled = addExp(player, amount);
-    return { awarded: true, exp: amount, leveled, level: player.level };
+    // Achievement check: only add NEW achievements
+    const newAchievements = [];
+    for (const ach of Object.values(ACHIEVEMENTS)) {
+      if (ach.check(player) && !player.achievements.includes(ach.id)) {
+        player.achievements.push(ach.id);
+        newAchievements.push(ach);
+      }
+    }
+    return {
+      awarded: true, exp: amount, leveled, level: player.level,
+      outcome, stats: { wins: player.wins, losses: player.losses, draws: player.draws, streak: player.streak },
+      statsDelta: {
+        wins: player.wins - before.wins,
+        losses: player.losses - before.losses,
+        draws: player.draws - before.draws,
+        streak: player.streak - before.streak,
+      },
+      newAchievements,
+    };
   });
+}
+
+function getAchievements(player) {
+  return Object.values(ACHIEVEMENTS).filter(a => player?.achievements?.includes(a.id));
 }
 
 function validPlayer(p) {
@@ -289,7 +325,7 @@ module.exports = {
   MS_PER_HOUR, MS_PER_DAY, COOLDOWNS, RESOURCES, SHOP_ITEMS, JOBS,
   MAX_STEAL: 50, STEAL_FAIL_CHANCE: 0.4,
   expForLevel, defaultPlayer,
-  load, save, getPlayer, register, updatePlayer, mutate, command, unchanged, awardPlay,
+  load, save, getPlayer, register, updatePlayer, mutate, command, unchanged, awardPlay, getAchievements,
   isOnCooldown, cooldownLeft, setCooldown,
   addExp, addItem, removeItem, hasStamina, useStamina, heal, formatTime,
   validateAmount, migratePlayer, getRank

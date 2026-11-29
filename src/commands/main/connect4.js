@@ -51,7 +51,7 @@ module.exports = {
     const row = dropPiece(games[id].board, col, games[id].turn);
     if (row < 0) return sock.sendMessage(id, { text: 'Kolom penuh.' }, { quoted: msg });
     if (checkWin(games[id].board, row, col, games[id].turn)) {
-      addPoint(id, games[id].players[pIdx], 5).catch(() => {});
+      addPoint(id, games[id].players[pIdx], 5, { outcome: 'win', txId: `c4-${id}-${msg.key.id}` }).catch(() => {});
       const winText = `🎉 ${games[id].turn} menang! (+5 poin)\n${render(games[id].board)}`;
       delete games[id];
       return sock.sendMessage(id, { text: winText }, { quoted: msg });

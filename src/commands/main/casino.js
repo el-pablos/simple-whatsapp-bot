@@ -12,7 +12,7 @@ module.exports = {
     const dice = Math.floor(Math.random() * 6) + 1;
     const result = dice % 2 === 0 ? 'genap' : 'ganjil';
     if (choice === result) {
-      addPoint(jid, getSender(msg), 3).catch(() => {});
+      addPoint(jid, getSender(msg), 3, { outcome: 'win', txId: `casino-${jid}-${msg.key.id}` }).catch(() => {});
       return sock.sendMessage(jid, { text: `🎲 Dadu: ${dice} (${result})\n🎉 Kamu menang! (+3 poin)` }, { quoted: msg });
     }
     return sock.sendMessage(jid, { text: `🎲 Dadu: ${dice} (${result})\n💀 Kamu kalah!` }, { quoted: msg });

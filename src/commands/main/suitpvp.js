@@ -33,10 +33,10 @@ module.exports = {
         if (p1c === p2c) { result += 'Seri!'; game.draws++; }
         else if ((p1c === 'batu' && p2c === 'gunting') || (p1c === 'gunting' && p2c === 'kertas') || (p1c === 'kertas' && p2c === 'batu')) {
           result += `@${game.p1.split('@')[0]} menang! (+3 poin)`;
-          addPoint(jid, game.p1, 3).catch(() => {});
+          addPoint(jid, game.p1, 3, { outcome: 'win', txId: `suitpvp-${jid}-${msg.key.id}` }).catch(() => {});
         } else {
           result += `@${game.p2.split('@')[0]} menang! (+3 poin)`;
-          addPoint(jid, game.p2, 3).catch(() => {});
+          addPoint(jid, game.p2, 3, { outcome: 'win', txId: `suitpvp-${jid}-${msg.key.id}` }).catch(() => {});
         }
         delete games[game.id];
         return sock.sendMessage(jid, { text: result, mentions: [game.p1, game.p2].filter(Boolean) }, { quoted: msg });

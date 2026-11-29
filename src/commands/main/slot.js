@@ -19,7 +19,7 @@ module.exports = {
     const display = reels.join(' | ');
     if (reels[0] === reels[1] && reels[1] === reels[2]) {
       const payout = PAYOUTS[reels[0]] || 5;
-      addPoint(jid, sender, payout).catch(() => {});
+      addPoint(jid, sender, payout, { outcome: 'win', txId: `slot-${jid}-${msg.key.id}` }).catch(() => {});
       return sock.sendMessage(jid, { text: `🎰 ${display}\n🎉 JACKPOT! 3 sama! (+${payout} poin)` }, { quoted: msg });
     }
     if (reels[0] === reels[1] || reels[1] === reels[2] || reels[0] === reels[2]) {

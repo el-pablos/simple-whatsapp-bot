@@ -16,7 +16,7 @@ module.exports = {
     else color = 'hitam';
     if (choice === color) {
       const payout = color === 'hijau' ? 10 : 2;
-      addPoint(jid, getSender(msg), payout).catch(() => {});
+      addPoint(jid, getSender(msg), payout, { outcome: 'win', txId: `roulette-${jid}-${msg.key.id}` }).catch(() => {});
       return sock.sendMessage(jid, { text: `🎰 Roulette: ${num} (${color})\n🎉 Kamu menang! (+${payout} poin)` }, { quoted: msg });
     }
     return sock.sendMessage(jid, { text: `🎰 Roulette: ${num} (${color})\n💀 Kamu kalah!` }, { quoted: msg });

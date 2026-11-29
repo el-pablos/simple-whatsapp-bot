@@ -36,7 +36,7 @@ const CATEGORIES = [
   },
   {
     title: 'Games+',
-    commands: ['family100', 'caklontong', 'tebakgambar', 'tebakbendera', 'tebakhewan', 'siapaaku', 'tekateki', 'hangman', 'tod', 'tebakbom', 'tebakanime', 'tebaklagu', 'suitpvp', 'tebaklogo', 'tebakemoji', 'tebaknegara', 'tebakfilm', 'tebaklirik', 'susunkata', 'tebakkimia', 'casino', 'slot', 'dadu', 'roulette', 'connect4', 'tebakkalimat', 'cakadual']
+    commands: ['family100', 'caklontong', 'tebakgambar', 'tebakbendera', 'tebakhewan', 'siapaaku', 'tekateki', 'hangman', 'tod', 'tebakbom', 'tebakanime', 'tebaklagu', 'suitpvp', 'tebaklogo', 'tebakemoji', 'tebaknegara', 'tebakfilm', 'tebaklirik', 'tebakkimia', 'casino', 'slot', 'dadu', 'roulette', 'connect4', 'tebakkalimat', 'cakadual', 'tebakchara']
   }
 ];
 

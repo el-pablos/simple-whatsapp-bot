@@ -116,6 +116,10 @@ module.exports = async function fixture(t, { seed: initialSeed = 287129793, now 
       await fs.writeFile(file, JSON.stringify(data), { mode: 0o600 });
     },
     flush: async () => { await cache.forceFlush(); },
+    async readPointTotal(chat = group, user = member) {
+      const [legacy, world] = await Promise.all([this.read('points'), this.read('rpgUser')]);
+      return { [user]: (legacy[chat]?.[user] ?? 0) + (world.$moonveil?.gamePoints?.[chat]?.[user] ?? 0) };
+    },
     async read(key) {
       try { return JSON.parse(await fs.readFile(database.getFilePath(key), 'utf8')); }
       catch (error) { if (error.code !== 'ENOENT') throw error; return {}; }

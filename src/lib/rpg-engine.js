@@ -134,12 +134,22 @@ const ACHIEVEMENTS = {
   wins50: { id: 'wins50', label: '👑 Champion 50 Win', check: p => p.wins >= 50 },
 };
 
-async function awardPlay(jid, { amount = 5, outcome = null, txId } = {}) {
+async function awardPlay(jid, { amount = 5, outcome = null, txId, chatId } = {}) {
   if (!jid || !Number.isSafeInteger(amount) || amount < 0) return null;
   if (amount === 0 && !outcome) return null; // no-op: no EXP and no outcome
-  return mutate(txId ?? null, state => {
-    const player = state[jid];
-    if (!player) return tx.unchanged({ awarded: false, reason: 'not-registered' });
+  const receipt = txId ? JSON.stringify(['game-reward', chatId ?? null, jid, txId]) : null;
+  return mutate(receipt, (state, meta) => {
+    if (chatId && amount > 0) {
+      const group = ((meta.gamePoints ||= {})[chatId] ||= {});
+      const next = (group[jid] ?? 0) + amount;
+      if (!Number.isSafeInteger(next)) throw new RangeError('Poin game di luar batas.');
+      group[jid] = next;
+    }
+    const player = Object.hasOwn(state, jid) ? state[jid] : null;
+    if (!player) {
+      const result = { awarded: false, reason: 'not-registered' };
+      return chatId && amount > 0 ? result : tx.unchanged(result);
+    }
     const before = { wins: player.wins, losses: player.losses, draws: player.draws, streak: player.streak };
     if (outcome === 'win') { player.wins++; player.streak++; }
     else if (outcome === 'loss') { player.losses++; player.streak = 0; }

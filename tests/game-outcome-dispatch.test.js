@@ -90,8 +90,8 @@ async function assertExpAndPoints(f, before, expectedExp, label, expectedChatPoi
   const after = state[f.member];
   assert.equal(after.exp, before.exp + expectedExp,
     `${label}: EXP must increase by exactly ${expectedExp} (was ${before.exp}, now ${after.exp})`);
-  const points = await f.read('points');
-  const chatPts = points[f.group]?.[f.member] ?? 0;
+  const points = await f.readPointTotal();
+  const chatPts = points[f.member] ?? 0;
   if (expectedChatPoints !== undefined) {
     assert.equal(chatPts, expectedChatPoints,
       `${label}: chat points must be ${expectedChatPoints} (got ${chatPts})`);

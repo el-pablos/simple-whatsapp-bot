@@ -13,7 +13,7 @@ const ffmpeg = require('fluent-ffmpeg');
 const ffmpegPath = require('ffmpeg-static');
 
 const config = require('./config');
-const { addPoint } = require('./src/commands/main/points');
+const { addPoint, withRewardEvent } = require('./src/commands/main/points');
 const welcomeCmd = require('./src/commands/main/welcome');
 const autoresponderStore = require('./src/lib/autoresponder');
 const database = require('./src/lib/database');
@@ -607,7 +607,7 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
     // Diproses paralel per pesan. Kalau serial, satu command download yang lama
     // bakal nahan semua pesan lain (bot keliatan "nge-hang" di grup rame).
     await Promise.all((messages || []).map(message =>
-      handleMessage(sock, message, type).catch(error => {
+      withRewardEvent(message, () => handleMessage(sock, message, type)).catch(error => {
         console.error('Error processing message:', error?.message || error);
         performanceMonitor.recordError(error, 'message_processing');
       })

@@ -1,6 +1,8 @@
 const database = require('../../lib/database');
-let rpgEngine = null;
-try { rpgEngine = require('../../lib/rpg-engine'); } catch (e) {}
+const rpg = require('../../lib/rpg-engine');
+const tx = require('../../lib/rpg-transaction');
+const { AsyncLocalStorage } = require('node:async_hooks');
+const rewardEvent = new AsyncLocalStorage();
 const { normalizeJid, getSender, getTargetJid } = require('../../lib/permissions');
 
 function key(jid) {
@@ -10,17 +12,11 @@ function key(jid) {
 async function addPoint(jid, user, amount = 1, { exp = true, outcome = null, txId } = {}) {
   const chatId = key(jid);
   const userId = key(user);
-  if (!chatId || !userId || !Number.isFinite(amount) || amount < 0) return;
+  if (!chatId || !userId || !Number.isSafeInteger(amount) || amount < 0 || (amount === 0 && !outcome)) return;
 
-  // Award EXP first (transactional). If it fails for registered players, abort points too.
-  let expResult = null;
   if (exp) {
-    try {
-      const { awardPlay } = require('../../lib/game-reward');
-      expResult = await awardPlay(userId, { amount, outcome, category: 'game', txId });
-    } catch (error) { console.error('RPG EXP error:', error.message); }
+    return rpg.awardPlay(userId, { amount, outcome, chatId, txId: rewardEvent.getStore() || txId });
   }
-  // Save points after EXP succeeds or for unregistered players (expResult null = not registered, points still save).
   try {
     const db = await database.load('points');
     db[chatId] = db[chatId] || {};
@@ -31,10 +27,24 @@ async function addPoint(jid, user, amount = 1, { exp = true, outcome = null, txI
   }
 }
 
+function withRewardEvent(msg, fn) {
+  return rewardEvent.run(tx.transactionId(msg, 'message'), fn);
+}
+
+async function groupPoints(jid) {
+  const chat = key(jid);
+  const base = (await database.load('points'))[chat];
+  const snapshot = await tx.read(database.getFilePath('rpgUser'));
+  const combined = { ...base };
+  for (const [user, amount] of Object.entries(snapshot[tx.META]?.gamePoints?.[chat] || {})) {
+    combined[user] = (combined[user] || 0) + amount;
+  }
+  return combined;
+}
+
 async function getPoint(jid, user) {
   try {
-    const db = await database.load('points');
-    return db[key(jid)]?.[key(user)] || 0;
+    return (await groupPoints(jid))[key(user)] || 0;
   } catch (error) {
     console.error('Error getting point:', error);
     return 0;
@@ -43,9 +53,7 @@ async function getPoint(jid, user) {
 
 async function getLeaderboard(jid, top = 10) {
   try {
-    const db = await database.load('points');
-    if (!db[key(jid)]) return [];
-    return Object.entries(db[key(jid)])
+    return Object.entries(await groupPoints(jid))
       .sort((a, b) => b[1] - a[1])
       .slice(0, top);
   } catch (error) {
@@ -56,6 +64,7 @@ async function getLeaderboard(jid, top = 10) {
 
 module.exports = {
   addPoint,
+  withRewardEvent,
   getPoint,
   getLeaderboard,
   name: 'points',

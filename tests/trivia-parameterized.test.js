@@ -133,8 +133,8 @@ for (const g of TRIVIA) {
     assert.equal(after.exp, 50 + g.points, `EXP must rise by exactly ${g.points}`);
 
     await f.flush();
-    const points = await f.read('points');
-    assert.equal(points[f.group]?.[f.member], g.points + 1, 'points = game reward + 1 passive chat');
+    const points = await f.readPointTotal();
+    assert.equal(points[f.member], g.points + 1, 'points = game reward + 1 passive chat');
   });
 }
 
@@ -158,8 +158,8 @@ test('trivia family100: correct answer grants EXP + points (session stays open)'
   assert.equal(after.exp, 50 + 5, 'EXP must rise by exactly 5');
 
   await f.flush();
-    const points = await f.read('points');
-  assert.equal(points[f.group]?.[f.member], 5 + 1, 'points = 5 reward + 1 passive chat');
+    const points = await f.readPointTotal();
+  assert.equal(points[f.member], 5 + 1, 'points = 5 reward + 1 passive chat');
 
   // Clean up the still-open session.
   await f.send('.family100 stop');
@@ -181,9 +181,9 @@ test('cakadual: invocation grants +1 EXP and +1 point immediately', async t => {
   assert.equal(after.exp, 51, 'EXP must rise by exactly 1');
 
   await f.flush();
-    const points = await f.read('points');
+    const points = await f.readPointTotal();
   // cakadual is a command (no passive chat point), so total = 1.
-  assert.equal(points[f.group]?.[f.member], 1, 'points = 1 (command, no passive)');
+  assert.equal(points[f.member], 1, 'points = 1 (command, no passive)');
 });
 
 // ---------------------------------------------------------------------------
@@ -205,8 +205,8 @@ test('tod: truth and dare return prompts without awarding points', async t => {
   assert.equal(after.exp, 50, 'tod must not award EXP');
 
   await f.flush();
-    const points = await f.read('points');
-  assert.equal(points[f.group]?.[f.member], undefined, 'tod must not award chat points');
+    const points = await f.readPointTotal();
+  assert.equal(points[f.member], 0, 'tod must not award chat points');
 });
 
 // ---------------------------------------------------------------------------
@@ -244,8 +244,8 @@ test('pvp connect4: start, join, vertical-four win persists W + EXP + points', a
   assert.equal(state[f.other].wins, 0, 'loser wins must stay 0');
 
   await f.flush();
-    const points = await f.read('points');
-  assert.equal(points[f.group]?.[f.member], 5, 'winner gets 5 points');
+    const points = await f.readPointTotal();
+  assert.equal(points[f.member], 5, 'winner gets 5 points');
 });
 
 // ---------------------------------------------------------------------------
@@ -275,8 +275,8 @@ test('pvp suitpvp: challenge, accept, batu-vs-gunting win persists W + EXP + poi
   assert.equal(state[f.other].wins, 0, 'loser wins must stay 0');
 
   await f.flush();
-    const points = await f.read('points');
-  assert.equal(points[f.group]?.[f.member], 3, 'winner gets 3 points');
+    const points = await f.readPointTotal();
+  assert.equal(points[f.member], 3, 'winner gets 3 points');
 });
 
 // ---------------------------------------------------------------------------
@@ -314,8 +314,8 @@ test('pvp tictactoe: start, join, top-row win persists W + EXP + points', async 
   assert.equal(state[f.other].wins, 0, 'loser wins must stay 0');
 
   await f.flush();
-    const points = await f.read('points');
-  assert.equal(points[f.group]?.[f.member], winPoints, `winner gets ${winPoints} points`);
+    const points = await f.readPointTotal();
+  assert.equal(points[f.member], winPoints, `winner gets ${winPoints} points`);
 });
 
 // ---------------------------------------------------------------------------

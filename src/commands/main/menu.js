@@ -13,6 +13,8 @@ module.exports = {
       theme.banner(),
       theme.userInfo(senderName, senderName),
       '',
+      `Cek progres: ${config.commandPrefix}profile (level, EXP, Mooncoin) · ${config.commandPrefix}points (poin grup) · ${config.commandPrefix}bank (tabungan)`,
+      '',
       formatMenu(config.commandPrefix),
       '',
       theme.footer()

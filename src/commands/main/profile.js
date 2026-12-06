@@ -1,6 +1,7 @@
 const rpg = require('../../lib/rpg-engine');
 const theme = require('../../lib/biblical-theme');
-const { getSender } = require('../../lib/permissions');
+const { getSender, isGroup } = require('../../lib/permissions');
+const { getPoint } = require('./points');
 
 module.exports = {
   name: 'profile',
@@ -22,6 +23,8 @@ module.exports = {
         `  ✦ HP: ${player.hp}/${player.maxHp}`,
         `  ✦ Stamina: ${player.stamina}/${player.maxStamina}`,
         `  ✦ Mooncoin: ${player.money} MC`,
+        `  ✦ Bank: ${player.bank} MC`,
+        ...(isGroup(jid) ? [`  ✦ Poin grup: ${await getPoint(jid, sender)}`] : []),
         `  ✦ Job: ${job ? job.icon + ' ' + job.label : 'belum punya (*.job*)'}`,
         `  ✦ Pet: ${player.pet || 'tidak ada'}`,
         `  ✦ Inventory: ${Object.values(player.inventory || {}).reduce((a,b)=>a+b,0)} item`,

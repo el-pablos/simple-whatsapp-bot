@@ -34,12 +34,12 @@ test('game→EXP: correct quiz answer grants exact EXP delta, chat point stays s
   await f.flush();
   const state = await f.read('rpgUser');
   const after = state[f.member];
-  const points = await f.read('points');
+  const points = await f.readPointTotal();
 
   const correct = require('../config').games.quiz.pointsForCorrect;
   assert.equal(after.exp, 45 + correct, 'EXP harus naik tepat sebanyak poin game');
   assert.equal(after.level, 1, 'level tidak boleh naik di bawah ambang');
-  assert.equal(points[f.group]?.[f.member], correct + 1, 'poin = quiz + passive chat (1 non-command message)');
+  assert.equal(points[f.member], correct + 1, 'poin = quiz reward + passive chat');
   assert.equal(after.money, 100, 'EXP game tidak menyentuh Mooncoin');
 });
 
@@ -69,7 +69,7 @@ test('game→EXP: unregistered player gets chat point but no RPG record is inven
 
   await f.flush();
   const correct = require('../config').games.quiz.pointsForCorrect;
-  assert.equal((await f.read('points'))[f.group]?.[f.member], correct + 1, 'poin = quiz + passive chat');
+  assert.equal((await f.readPointTotal())[f.member], correct + 1, 'poin = quiz reward + passive chat');
   const state = await f.read('rpgUser');
   assert.equal(state[f.member], undefined, 'tidak boleh auto-daftar diam-diam');
 });

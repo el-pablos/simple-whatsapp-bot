@@ -75,7 +75,7 @@ module.exports = {
             '-loop', '0',
             '-preset', 'default',
             '-an',
-            '-vsync', '0'
+            '-fps_mode', 'passthrough'
           ])
           .toFormat('webp')
           .save(tempOutput)

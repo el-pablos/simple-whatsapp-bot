@@ -78,6 +78,7 @@ module.exports = {
   // Input validation limits
   validation: {
     maxMessageLength: 1000,
+    maxGreetingLength: 4000,
     maxTriggerLength: 100,
     maxResponseLength: 1000,
     maxSymbolLength: 10,

@@ -1,5 +1,6 @@
 const database = require('../../lib/database');
 const config = require('../../../config');
+const { getMessageText } = require('../../lib/message');
 const { isGroup, isOwnerOrGroupAdmin } = require('../../lib/permissions');
 
 async function setWelcome(chatId, message) {
@@ -56,13 +57,19 @@ module.exports = {
           return sock.sendMessage(chatId, { text: `${resetWelcome ? 'Welcome' : 'Goodbye'} dinonaktifkan di grup ini.` }, { quoted: msg });
         }
 
-        const message = args.slice(1).join(' ').trim();
-        if (!message) {
+        const raw = getMessageText(msg.message).slice(config.commandPrefix.length).trimStart();
+        const afterCommand = raw.replace(/^\S+/, '');
+        const payload = /^welcome(?:\s|$)/i.test(raw)
+          ? afterCommand.trimStart().replace(/^\S+/, '')
+          : afterCommand;
+        // Consume the command separator, not indentation on the template lines.
+        const message = payload.replace(/^[^\S\r\n]*(?:\r\n|\r|\n)|^[^\S\r\n]+/, '');
+        if (!message.trim()) {
           return sock.sendMessage(chatId, { text: `Usage: .${cmd} <message>` }, { quoted: msg });
         }
-        if (message.length > config.validation.maxMessageLength) {
+        if (message.length > config.validation.maxGreetingLength) {
           return sock.sendMessage(chatId, {
-            text: `Message too long. Maximum ${config.validation.maxMessageLength} characters.`
+            text: `Message too long. Maximum ${config.validation.maxGreetingLength} characters.`
           }, { quoted: msg });
         }
 

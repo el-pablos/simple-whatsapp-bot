@@ -21,7 +21,9 @@ const ALIASES = {
   f100: 'family100',
   kerang: 'apakah',
   kapankah: 'apakah',
-  siapakah: 'apakah'
+  siapakah: 'apakah',
+  h: 'tagall',
+  hidetag: 'tagall'
 };
 
 function resolve(name) {

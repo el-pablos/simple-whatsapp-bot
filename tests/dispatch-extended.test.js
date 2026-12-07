@@ -151,7 +151,7 @@ test('admin: mute denied for non-admin and does not touch settings', async t => 
 test('admin: tagall mentions every participant and defaults its text', async t => {
   const f = await chatFixture(t);
   const reply = only(await f.send('.tagall', { sender: f.admin }));
-  assert.equal(reply.text, 'Tagging all members:');
+  assert.match(reply.text, /Tag 5 member/);
   // participants: owner, admin, member, other, bot
   assert.deepEqual(reply.mentions.sort(), [f.owner, f.admin, f.member, f.other, f.bot].sort());
 });
@@ -163,9 +163,16 @@ test('admin: tagall forwards a custom message and still mentions everyone', asyn
   assert.equal(reply.mentions.length, 5);
 });
 
+test('admin: .h alias triggers hidetag', async t => {
+  const f = await chatFixture(t);
+  const reply = only(await f.send('.h Rapat besok jam 9', { sender: f.admin }));
+  assert.equal(reply.text, 'Rapat besok jam 9');
+  assert.equal(reply.mentions.length, 5);
+});
+
 test('admin: tagall denied for non-admin', async t => {
   const f = await chatFixture(t);
-  assert.match(text(await f.send('.tagall', { sender: f.member })), /Only admins can use this command/);
+  assert.match(text(await f.send('.tagall', { sender: f.member })), /Cuma admin/);
 });
 
 test('admin: setsubject updates the subject via groupUpdateSubject', async t => {

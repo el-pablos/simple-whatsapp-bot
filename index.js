@@ -41,6 +41,69 @@ const backgroundIntervals = [];
 let reconnectTimer = null;
 let shuttingDown = false;
 
+// ponytail: auto-clear corrupt sender-key on repeated group decrypt failures.
+// Upgrade: move to Baileys native signal-store eviction when available.
+const decryptFailures = new Map();
+const DECRYPT_FAIL_THRESHOLD = 3;
+const DECRYPT_FAIL_WINDOW_MS = 30000;
+
+function clearCorruptSenderKeys(groupJid) {
+  const sessionDir = path.join(__dirname, config.sessionName);
+  try {
+    const files = fs.readdirSync(sessionDir).filter(f =>
+      f.startsWith(`sender-key-${groupJid}`) || f.startsWith(`sender-key-memory-${groupJid}`)
+    );
+    for (const f of files) {
+      const fp = path.join(sessionDir, f);
+      const bak = path.join(sessionDir, 'sender-key-backup');
+      try { fs.mkdirSync(bak, { recursive: true }); fs.copyFileSync(fp, path.join(bak, f)); } catch {}
+      fs.unlinkSync(fp);
+    }
+    console.log(`Sender-key: cleared ${files.length} corrupt file(s) for ${groupJid}`);
+    return files.length;
+  } catch (e) {
+    console.error('Sender-key: clear error:', e.message);
+    return 0;
+  }
+}
+
+function trackDecryptFailure(groupJid) {
+  if (!groupJid || !groupJid.endsWith('@g.us')) return;
+  const now = Date.now();
+  const timestamps = (decryptFailures.get(groupJid) || []).filter(t => now - t < DECRYPT_FAIL_WINDOW_MS);
+  timestamps.push(now);
+  decryptFailures.set(groupJid, timestamps);
+  if (timestamps.length >= DECRYPT_FAIL_THRESHOLD) {
+    console.warn(`Sender-key: ${timestamps.length} decrypt failures in ${DECRYPT_FAIL_WINDOW_MS / 1000}s for ${groupJid}, auto-clearing`);
+    clearCorruptSenderKeys(groupJid);
+    decryptFailures.delete(groupJid);
+  }
+}
+
+// Scan error log for decrypt failures — Baileys logs them but doesn't emit events.
+function startDecryptMonitor(sock) {
+  const errorLog = path.join(__dirname, 'logs', 'pm2-error.log');
+  let lastSize = 0;
+  const interval = setInterval(() => {
+    try {
+      const stat = fs.statSync(errorLog);
+      if (stat.size <= lastSize) { lastSize = stat.size; return; }
+      const fd = fs.openSync(errorLog, 'r');
+      const buf = Buffer.alloc(stat.size - lastSize);
+      fs.readSync(fd, buf, 0, buf.length, lastSize);
+      fs.closeSync(fd);
+      lastSize = stat.size;
+      const lines = buf.toString('utf8').split('\n');
+      for (const line of lines) {
+        if (!line.includes('failed to decrypt message')) continue;
+        const m = line.match(/"remoteJid"\s*:\s*"(12036\d+@g\.us)"/);
+        if (m) trackDecryptFailure(m[1]);
+      }
+    } catch {}
+  }, 60000);
+  return interval;
+}
+
 async function pollBackground(sock) {
   let alertsRunning = false;
   const priceAlertInterval = setInterval(async () => {
@@ -553,6 +616,18 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
 
       clearBackgroundIntervals();
       await pollBackground(sock);
+
+      // ponytail: force group resync biar sender-key fresh setelah restart.
+      try {
+        await sock.groupFetchAllParticipating?.();
+        console.log('Group sync: all participating groups refreshed');
+      } catch (e) {
+        console.warn('Group sync failed:', e.message);
+      }
+
+      // ponytail: auto-heal sender-key corruption via decrypt failure monitoring.
+      const decryptInterval = startDecryptMonitor(sock);
+      backgroundIntervals.push(decryptInterval);
 
       // Cek sewa expired saat startup, leave grup yang udah lewat masa aktif.
       try {

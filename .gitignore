@@ -41,6 +41,7 @@ birthdays.json
 points.json
 message-counts.json
 *.json.corrupt-*
+*.json.*.tmp
 autoresponder.json
 welcome.json
 polls.json

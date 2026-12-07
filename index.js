@@ -30,6 +30,10 @@ const gameAnswers = require('./src/lib/game-answers');
 const groupActivity = require('./src/lib/group-activity');
 const sewa = require('./src/lib/sewa');
 const { hasLinkedSession, pairingOptions, createPairingHandler } = require('./src/lib/pairing');
+const { createLimiter, createChatQueue } = require('./src/lib/concurrency');
+
+const maxConcurrent = Number(process.env.MAX_CONCURRENT_MESSAGES ?? 4);
+const enqueueMessage = createChatQueue(createLimiter(maxConcurrent));
 
 ffmpeg.setFfmpegPath(ffmpegPath);
 
@@ -679,10 +683,10 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     // "append" contains history/backlog; only "notify" is a new message.
     if (type && type !== 'notify') return;
-    // Diproses paralel per pesan. Kalau serial, satu command download yang lama
-    // bakal nahan semua pesan lain (bot keliatan "nge-hang" di grup rame).
     await Promise.all((messages || []).map(message =>
-      withRewardEvent(message, () => handleMessage(sock, message, type)).catch(error => {
+      enqueueMessage(message?.key?.remoteJid || 'unknown', () =>
+        withRewardEvent(message, () => handleMessage(sock, message, type))
+      ).catch(error => {
         console.error('Error processing message:', error?.message || error);
         performanceMonitor.recordError(error, 'message_processing');
       })
@@ -724,7 +728,7 @@ if (require.main === module) {
   });
   process.on('uncaughtException', error => {
     console.error('Uncaught exception:', error.stack || error.message);
-    process.exit(1);
+    shutdown(1).catch(() => process.exit(1));
   });
   process.once('SIGINT', () => shutdown());
   process.once('SIGTERM', () => shutdown());

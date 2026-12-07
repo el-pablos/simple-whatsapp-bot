@@ -202,8 +202,13 @@ class CacheManager {
           // Tulis ke file sementara dulu baru di-rename, biar kalau bot mati di tengah
           // nulis, file aslinya gak korup setengah jadi (rename itu atomik di filesystem).
           const tempPath = `${filePath}.${process.pid}.tmp`;
-          fs.writeFileSync(tempPath, JSON.stringify(writeData.data, null, 2));
-          fs.renameSync(tempPath, filePath);
+          try {
+            fs.writeFileSync(tempPath, JSON.stringify(writeData.data, null, 2));
+            fs.renameSync(tempPath, filePath);
+          } catch (writeError) {
+            try { fs.rmSync(tempPath, { force: true }); } catch {}
+            throw writeError;
+          }
           this.stats.fileWrites++;
         } catch (error) {
           console.error(`Cache: Error writing file ${filePath}:`, error.message);

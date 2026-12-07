@@ -23,7 +23,10 @@ const ALIASES = {
   kapankah: 'apakah',
   siapakah: 'apakah',
   h: 'tagall',
-  hidetag: 'tagall'
+  hidetag: 'tagall',
+  qr: 'qrcode',
+  todo: 'catatan',
+  notes: 'catatan'
 };
 
 function resolve(name) {

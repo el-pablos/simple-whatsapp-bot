@@ -16,7 +16,7 @@ const CATEGORIES = [
   },
   {
     title: 'Tools',
-    commands: ['sticker', 'toimg', 'tomp3', 'coin', 'topgainers', 'toplosers', 'portfolio', 'weather', 'waifu', 'wallpaper', 'wikimedia', 'cat', 'dog', 'anime', 'berita', 'canva']
+    commands: ['sticker', 'toimg', 'tomp3', 'coin', 'topgainers', 'toplosers', 'portfolio', 'weather', 'waifu', 'wallpaper', 'wikimedia', 'cat', 'dog', 'anime', 'berita', 'canva', 'gempa', 'qrcode', 'tarot', 'hitung', 'lokasi', 'libur', 'zodiak', 'catatan', 'pdf']
   },
   {
     title: 'Games',

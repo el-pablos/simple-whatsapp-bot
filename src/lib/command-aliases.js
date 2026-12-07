@@ -18,7 +18,10 @@ const ALIASES = {
   clmrpg: 'dailyrpg',
   kirimmc: 'transfer',
   bayar: 'transfer',
-  f100: 'family100'
+  f100: 'family100',
+  kerang: 'apakah',
+  kapankah: 'apakah',
+  siapakah: 'apakah'
 };
 
 function resolve(name) {

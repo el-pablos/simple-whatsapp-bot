@@ -33,6 +33,7 @@ module.exports = {
     portfolio: 'portfolio.json',
     warnings: 'warnings.json',
     sewa: 'sewa.json',
+    notes: 'notes.json',
     rpgUser: 'rpg-user.json',
     rpgGuilds: 'rpg-guilds.json'
   },

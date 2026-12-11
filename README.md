@@ -7,7 +7,7 @@
 [![Node](https://img.shields.io/badge/node-%3E%3D20-3fb950?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Baileys](https://img.shields.io/badge/Baileys-6.7.24-58a6ff)](https://github.com/WhiskeySockets/Baileys)
 [![Tests](https://img.shields.io/badge/tests-node%20--test-3fb950)](tests)
-[![Commands](https://img.shields.io/badge/commands-62-8957e5)](#-semua-command-62)
+[![Commands](https://img.shields.io/badge/commands-137-8957e5)](#-referensi-command)
 [![PM2](https://img.shields.io/badge/PM2-ready-f38020?logo=pm2&logoColor=white)](#-jalanin-di-produksi-dengan-pm2)
 [![License](https://img.shields.io/badge/license-MIT-8b949e)](#-kredit--lisensi)
 
@@ -191,7 +191,7 @@ TikTok (tanpa watermark), YouTube MP3/video, Instagram, pencarian YouTube, stick
 
 ## 🏗️ Arsitektur Proyek
 
-Total **±7.100 baris JavaScript**, terbagi jadi dua folder: `src/lib` (fondasi) dan `src/commands/main` (64 command). Tanpa framework aneh, tanpa ORM, tanpa database eksternal — sengaja, biar ringan dan gampang dirawat.
+Satu proses Node.js menjalankan socket WhatsApp, antrean pesan, handler, dan pekerjaan latar belakang. `src/lib` berisi modul bersama; `src/commands/main` berisi handler. Data runtime disimpan lokal, tanpa database eksternal.
 
 ```mermaid
 flowchart TB
@@ -203,9 +203,10 @@ flowchart TB
         SOCK["makeWASocket<br/>Baileys 6.7.24"]
         GUARD["Guard Global<br/>unhandledRejection<br/>uncaughtException"]
         UPS["messages.upsert"]
+        QUEUE["FIFO per chat<br/>maks 4 pesan berjalan secara global"]
         HM["handleMessage()<br/>filter · poin pasif<br/>trigger · parse command"]
         CL["CommandLoader<br/>lazy-load + hot-reload"]
-        CMDS["62 Command<br/>src/commands/main"]
+        CMDS["Handler<br/>src/commands/main"]
 
         subgraph LIB["src/lib — Fondasi"]
             DB["database.js"]
@@ -227,7 +228,7 @@ flowchart TB
     end
 
     SRV <-- "WebSocket" --> SOCK
-    SOCK --> UPS --> HM
+    SOCK --> UPS --> QUEUE --> HM
     HM --> CMDS
     HM --> ARSP
     CL --> CMDS
@@ -248,7 +249,7 @@ flowchart TB
 | `config.js` | Sumber kebenaran semua konstanta: nama bot, prefix, interval polling, poin game, limit validasi, daftar file database. |
 | `src/lib/command-loader.js` | Lazy-load command (gak semua dimuat di awal), hot-reload saat file diubah (chokidar), hitung statistik. |
 | `src/lib/cache.js` | Lapisan I/O utama. Cache in-memory ber-TTL, tulis ke disk lewat **batch writer tiap 2 detik** (write-behind) dan **tulis atomik** (file sementara → rename). Kalau nemu JSON korup, file-nya dibackup dulu. |
-| `src/lib/database.js` | API buat 9 file JSON: `load`, `save`, `get`, `set`, `updateNested`, `batchUpdate`, `search`, `getStats`. |
+| `src/lib/database.js` | API penyimpanan JSON: `load`, `save`, `get`, `set`, `updateNested`, `batchUpdate`, `search`, `getStats`. |
 | `src/lib/permissions.js` | Normalisasi JID (buang device suffix `:12`, pisahkan LID vs nomor HP), cek owner/admin grup/admin bot, resolver target (mention/reply/nomor HP), `phoneToJid` yang paham `08xx` → `628xx`. |
 | `src/lib/message.js` | Buka bungkus pesan: ephemeral, view-once, dokumen dengan caption, pesan diedit, quoted message. |
 | `src/lib/api-manager.js` | Axios dengan connection pooling, rate limit per domain (jendela 1 menit), retry exponential backoff, cache respons API. |
@@ -286,9 +287,9 @@ sequenceDiagram
     end
 ```
 
-Pesan diproses **paralel per pesan** dengan `catch` terpisah. Jadi kalau ada satu orang download video TikTok 60 detik, chat lain **tetap** dilayani — bot gak keliatan nge-hang.
+Pesan dari chat yang sama diproses berurutan. Chat berbeda berbagi batas global `MAX_CONCURRENT_MESSAGES` (default 4). Unduhan lama bisa menahan pesan berikutnya di chat yang sama; chat lain jalan selama slot masih tersedia.
 
-### ERD — 9 File JSON Database
+### ERD — Gambaran penyimpanan inti
 
 ```mermaid
 erDiagram
@@ -351,7 +352,7 @@ erDiagram
     ALERTS ||--|| PORTFOLIO : "per pengguna"
 ```
 
-Kenapa JSON, bukan SQLite/Mongo? Karena target deployment-nya VPS kecil (512MB–1GB) dan fiturnya gak butuh query rumit. Bonus: backup gampang banget — `cp points.json points.backup.json`. Selesai.
+Diagram merangkum entitas utama, bukan schema SQL. Daftar file lengkap ada di `config.js`: aktivitas grup, sewa, catatan, dunia RPG, guild, serta data operasional yang digambar di atas. Simpan cadangan runtime di luar repo dan batasi aksesnya. Catatan dan transaksi RPG menulis file sementara, melakukan `fsync`, lalu rename; operasi pada file yang sama diantrikan di satu proses. Jangan jalankan dua instance menulis folder data yang sama.
 
 ### Siklus Hidup Koneksi
 
@@ -378,9 +379,9 @@ Poin pentingnya: **logout (sesi mati) gak dibuat restart terus-terusan** sama PM
 |---|---|---|
 | Node.js | **20+** (disarankan 24) | Node 12 gak bakal jalan |
 | npm | 10+ | bawaan Node |
-| RAM | 512MB cukup, 1GB enak | `ffmpeg-static` ikut otomatis |
-| Disk | ±200MB | node_modules + logs |
-| Nomor WA | 1 nomor = 1 bot | 2–3 bot masih aman di satu VPS |
+| RAM | Ukur pada beban sendiri | Proses FFmpeg dan parsing PDF ikut memakai memori |
+| Disk | Sisakan ruang untuk dependensi, media, log, dan backup | Pantau ukuran folder di produksi |
+| Akun WhatsApp | 1 sesi per proses | Jangan berbagi `session/` dengan proses lain |
 
 ### Langkah-langkah
 
@@ -407,10 +408,7 @@ npm start
 
 Bot baru tertaut kalau terminal menampilkan `Moonveil is ready!` (nama menyesuaikan `BOT_NAME`). Keluar dengan `Ctrl+C`, lalu lanjutkan lewat PM2. Restart pakai sesi tersimpan di `session/`, tanpa minta kode ulang. Jangan unggah kode, QR aktif, atau file sesi.
 
-<div align="center">
-<img src="docs/ss/ss-boot.png" alt="Contoh log startup WhatsApp" width="620"/>
-<p><i>Contoh startup; proses yang hidup belum membuktikan akun berhasil tertaut.</i></p>
-</div>
+> Screenshot pairing tidak dipublikasikan. Kode dan QR termasuk informasi akses akun.
 
 ---
 
@@ -436,7 +434,7 @@ pm2 startup   # ikuti perintah yang muncul
 
 <div align="center">
 <img src="docs/ss/ss-pm2.png" alt="PM2 status" width="720"/>
-<p><i>Status PM2: proses <code>moonveil-bot</code> online, memori ±123MB, tanpa restart paksa.</i></p>
+<p><i>Cuplikan status PM2, tanpa detail host atau akun. Status online bukan bukti command dibalas.</i></p>
 </div>
 
 Isi `ecosystem.config.js` dan alasannya:
@@ -492,7 +490,7 @@ npm test
 
 <div align="center">
 <img src="docs/ss/ss-test.png" alt="Unit test" width="620"/>
-<p><i>Arsip hasil tes sebelum fitur pairing code. Jalankan <code>npm test</code> buat hasil versi sekarang.</i></p>
+<p><i>Cuplikan output suite di worktree. Tidak terhubung ke chat WhatsApp.</i></p>
 </div>
 
 Yang dites (semua beneran jalan, bukan tempelan):
@@ -510,7 +508,7 @@ Yang dites (semua beneran jalan, bukan tempelan):
 
 ---
 
-## 📚 Semua Command (126)
+## 📚 Referensi Command
 
 <div align="center">
 <img src="docs/ss/ss-help.png" alt="Metadata command" width="620"/>
@@ -568,6 +566,9 @@ Yang dites (semua beneran jalan, bukan tempelan):
 | `.addtrigger` / `.deltrigger` / `.listtriggers` / `.autoresponder` | Kelola auto-reply |
 | `.coin` / `.topgainers` / `.toplosers` / `.portfolio` / `.alert` | Crypto |
 | `.weather` | Cuaca (tanpa API key) |
+| `.qr https://example.org` | PNG dari teks atau URL, maksimal 1.000 byte UTF-8. Bot tidak membuka tautan yang diketik. |
+| `.hitung sqrt(144)` / `.hitung 100 km ke mile` / `.hitung 100 USD ke IDR` | Hitung skalar, konversi satuan, atau kurs referensi. Untuk desimal, gunakan titik atau koma tanpa pemisah ribuan. |
+| `.lokasi Monumen Nasional Jakarta` | Cari tempat umum di Indonesia, balasan berisi tautan OpenStreetMap. Teks pencarian dikirim ke Nominatim, jangan masukkan alamat pribadi. |
 | `.gempa` | Gempa terbaru dari BMKG. Jika kolom potensi kosong, status tsunami tidak disimpulkan. |
 | `.berita` / `.anime` | Berita Indonesia / anime |
 | `.sticker` / `.s` / `.toimg` / `.img` / `.tomp3` | Stiker & konversi, media bisa dari caption, reply, atau URL |
@@ -581,6 +582,22 @@ Yang dites (semua beneran jalan, bukan tempelan):
 | `.fb` | Downloader Facebook (eksperimental) |
 | `.waifu` / `.cat` / `.dog` / `.wallpaper` / `.wikimedia` / `.canva` | Gambar & utilitas |
 | `.performance` | Metrik bot *(admin)* |
+
+---
+
+## Panduan pakai dan uji di WhatsApp
+
+Mulai dari `.ping`, lalu buka `.menu` dan `.help <command>`. Pakai akun kedua supaya event pesan benar-benar masuk: bot sengaja mengabaikan pesan yang dikirim oleh akun bot sendiri. Uji di grup percobaan atau DM pribadi. Jangan pakai nomor pelanggan, grup produksi ramai, atau dokumen yang berisi data asli hanya untuk tes.
+
+- **Sambutan dan admin.** Admin bisa atur `.setwelcome Halo @user! Selamat datang di @group`. Masukkan akun uji, cek pesan sambutan benar-benar muncul. Cek `.count` setelah kirim beberapa pesan biasa. Cek `.h` dari akun admin, lalu dari member biasa; pemberitahuan mention perlu diperiksa di HP penerima, bukan cuma dari teks balasan.
+- **Game dan ekonomi.** Coba `.quiz start`, `.tebakangka`, atau `.skata` di grup uji. Baca balasannya sebelum mengirim jawaban. Bandingkan `.points` dengan `.profile`: poin grup dan EXP RPG bukan angka yang sama. Daftarkan karakter pakai `.rpgdaftar`, lalu uji gathering dan jual hasilnya. `.apakah`, `.kapankah`, `.siapakah`, dan `.kerang` cocok buat main santai; hasilnya bukan nasihat atau prediksi.
+- **Kalender dan informasi.** Cek `.gempa` terhadap sumber BMKG, termasuk waktu WIB dan pernyataan potensi tsunami. `.libur` hanya memuat tanggal resmi yang dicantumkan, `.ultah` tidak menyimpan jadwal, dan `.birthday` tetap buat pengingat. Untuk `.lokasi`, klik tautan dan pastikan pin cocok. Untuk kurs, cocokkan jenis mata uang dan satuan; angka referensi bukan kurs transaksi bank.
+- **QR dan PDF.** Scan QR yang diterima dari perangkat lain, cocokkan isi asli. Coba dua PDF contoh dengan judul dan jumlah halaman berbeda. Uji `info`, `extract`, dan `merge`; unduh hasil, buka ulang, cek urutan dan jumlah halaman. Uji satu rentang di luar batas; bot harus memberi pesan validasi tanpa mengirim file.
+- **Privasi.** Buat catatan contoh lewat DM. Minta daftar dari grup, pastikan hanya akun pengirim yang dapat DM. Ulangi dari akun lain dan cocokkan daftar tidak tertukar. Untuk notifikasi gangguan owner, gunakan fixture tes, bukan sengaja membuat proses produksi crash. Kalau DM penerima gagal, catatan tidak boleh muncul di grup sebagai cadangan.
+
+**Baca bukti sesuai jenis tes.** PM2 online hanya membuktikan proses hidup. Log koneksi baru membuktikan akun tersambung. Probe BMKG, Nominatim, atau kurs dari VPS membuktikan rute HTTP dan parser, bukan pesan masuk di HP. Acceptance WhatsApp perlu bukti permintaan dan balasan dari akun uji, termasuk media yang bisa dibuka. Gambar di README merender keluaran lokal dan cuplikan status PM2; gambar itu bukan screenshot klien WhatsApp.
+
+**Operator:** saat pindah versi, catat SHA sebelum dan sesudah. Jalankan suite di worktree dulu, lalu periksa diff, file yang di-ignore, dan target remote. Setelah restart, cari log baru sejak PID aktif, bukan `ready` dari log lama. Kalau tidak terkoneksi, cek status perangkat tertaut sebelum mereset sesi. Hentikan versi baru kalau terjadi gangguan; pertahankan folder sesi dan cadangan data dengan izin akses privat.
 
 ---
 
@@ -628,13 +645,13 @@ Cek `pm2 logs`. Kalau `Logged out`, itu bukan crash — itu sinyal harus scan QR
 
 | Metrik | Nilai |
 |---|---|
-| Total baris JS (tanpa `node_modules`) | ±6.700 |
-| Modul inti `src/lib` | 17 file |
-| Command di `src/commands/main` | 126 |
-| File database JSON | 10 |
-| Tes otomatis | `npm test` |
-| Dependensi runtime | 10 |
-| RAM idle (terukur) | ±120MB |
+| Berkas sumber | Lihat `git ls-files "*.js"` |
+| Modul JS di `src/lib` | 31 |
+| Command dengan metadata aktif | 137, di luar alias |
+| File database yang dikonfigurasi | 14 |
+| Hasil suite otomatis pada revisi ini | 409 lulus, tanpa gagal atau skip (`npm test`) |
+| Dependensi runtime | 13 |
+| RAM proses | Lihat `pm2 list` di deployment sendiri |
 | Bahasa | JavaScript (CommonJS) |
 
 <div align="center">
@@ -644,7 +661,7 @@ Cek `pm2 logs`. Kalau `Logged out`, itu bukan crash — itu sinyal harus scan QR
 
 <div align="center">
 <img src="docs/ss/ss-tree.png" alt="Struktur src/" width="620"/>
-<p><i>Arsip struktur <code>src/</code>, snapshot sebelum modul pairing dan pencatat aktivitas grup.</i></p>
+<p><i>Cuplikan file yang menangani antrean pesan, kalender, PDF, dan alert.</i></p>
 </div>
 
 ---
@@ -741,4 +758,3 @@ Setiap game memberikan EXP ke RPG engine. Game dengan outcome menang/kalah mengu
 | Werewolf | `.ww` | — | — | Win/Loss |
 
 **Achievement**: firstWin, streak3, streak5, streak10, wins10, wins50 — otomatis terbuka saat mencapai milestone.
-

@@ -12,7 +12,7 @@ const CATEGORIES = [
   },
   {
     title: 'Downloader',
-    commands: ['tiktok', 'ytmp3', 'ytsearch', 'yt', 'ig', 'igstory', 'fb']
+    commands: ['tiktok', 'pinterest', 'ytmp3', 'ytsearch', 'yt', 'ig', 'igstory', 'fb']
   },
   {
     title: 'Tools',

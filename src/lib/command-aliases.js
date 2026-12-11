@@ -1,6 +1,7 @@
 // Alias pendek buat command yang sering diketik di grup.
 const ALIASES = {
   s: 'sticker',
+  pin: 'pinterest',
   stiker: 'sticker',
   img: 'toimg',
   audio: 'tomp3',

@@ -7,6 +7,7 @@ const path = require('node:path');
 const Module = require('node:module');
 const { setTimeout: delay } = require('node:timers/promises');
 const { EventEmitter } = require('node:events');
+const { Readable } = require('node:stream');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'moonveil-attach-'));
 const ff = require('ffmpeg-static');
@@ -27,7 +28,10 @@ Module._load = function (name, ...rest) {
   if (name === '@whiskeysockets/baileys') {
     return {
       ...baileys,
-      downloadMediaMessage: async ({ message }) => media[Object.keys(message).find(k => media[k])],
+      downloadMediaMessage: async ({ message }, mode) => {
+        const bytes = media[Object.keys(message).find(k => media[k])];
+        return mode === 'stream' ? Readable.from([bytes]) : bytes;
+      },
       makeWASocket: () => sock,
       useMultiFileAuthState: async () => ({ state: { creds: { registered: true } }, saveCreds: async () => {} }),
       fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 0] })
@@ -55,7 +59,7 @@ const own = (type, caption) => ({ ...chat, key: { ...chat.key, id: 'own' }, mess
 test('caption on the photo itself works without replying', async () => {
   for (const type of ['imageMessage', 'videoMessage']) {
     const { out, sock: sink } = capture();
-    await sticker.execute(sink, own(type, '.sticker'), []);
+    await sticker.execute(sink, own(type, '.sticker'), type === 'videoMessage' ? ['--mute'] : []);
     const sent = out.find(m => m.sticker);
     assert.ok(Buffer.isBuffer(sent?.sticker), `${type} harus jadi sticker`);
     assert.equal(sent.sticker.subarray(8, 12).toString('latin1'), 'WEBP');

@@ -7,7 +7,7 @@
 [![Node](https://img.shields.io/badge/node-%3E%3D20-3fb950?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Baileys](https://img.shields.io/badge/Baileys-6.7.24-58a6ff)](https://github.com/WhiskeySockets/Baileys)
 [![Tests](https://img.shields.io/badge/tests-node%20--test-3fb950)](tests)
-[![Commands](https://img.shields.io/badge/commands-137-8957e5)](#-referensi-command)
+[![Commands](https://img.shields.io/badge/commands-138-8957e5)](#-referensi-command)
 [![PM2](https://img.shields.io/badge/PM2-ready-f38020?logo=pm2&logoColor=white)](#-jalanin-di-produksi-dengan-pm2)
 [![License](https://img.shields.io/badge/license-MIT-8b949e)](#-kredit--lisensi)
 
@@ -185,6 +185,12 @@ Moonveil World adalah dunia RPG persisten di dalam bot. Pemain bisa daftar, teba
 Perintah boleh dipanggil dari grup, tapi daftar dan konfirmasi hanya dikirim ke DM pengirim, tanpa kutipan. Kalau DM gagal, bot tidak mengirim isi catatan ke grup. **Ketik isi sensitif di DM sejak awal:** pesan yang sudah diketik di grup tetap terlihat oleh anggotanya. Catatan lama tetap memakai `notes.json`; akun LID dan nomor telepon tidak digabung berdasarkan kemiripan angka.
 
 ### 📥 Downloader & Tools
+
+**Pinterest:** ketik `.pin <link>` untuk satu Pin publik, bukan board atau profil. Bot mengambil foto atau MP4 langsung; untuk HLS Pinterest dengan audio terpisah, bot menggabungkan kedua track tanpa encode ulang. Video maksimal 32 MiB, foto 8 MiB, hingga 4 slide. Link privat, playlist terenkripsi, dan Pin yang diblokir Pinterest tidak diunduh. Bot tidak mengganti video gagal dengan thumbnail.
+
+**Stiker suara:** kirim video MP4 dengan caption `.s` atau `.sticker`, atau reply video dengan perintah itu. Audio video ikut di satu stiker dari 5 detik pertama; tap ikon suara di WhatsApp yang mendukung fitur ini. Foto dan video tanpa track audio tetap jadi stiker biasa. Pakai `.s --mute` untuk mematikan suara. Input maksimal 25 MiB. URL pada perintah stiker hanya untuk gambar publik.
+
+Kedua fitur perlu `ffmpeg` dan `ffprobe` di PATH proses bot (atau set `FFMPEG_BIN` dan `FFPROBE_BIN`). Stiker suara perlu encoder `libwebp` dan `libopus`. Format stiker suara mengikuti temuan interoperabilitas di [Baileys #2932](https://github.com/WhiskeySockets/Baileys/issues/2932); bisa berubah kalau WhatsApp mengubah protokol.
 TikTok (tanpa watermark), YouTube MP3/video, Instagram, pencarian YouTube, sticker maker (caption `.sticker` atau `.s`, reply, atau URL), konversi sticker ke gambar, video ke MP3, harga crypto + TP/SL otomatis, top gainer/loser 24 jam, cuaca tanpa API key, berita Indonesia, berita anime, gambar random, dan polling/voting.
 
 ---
@@ -575,6 +581,7 @@ Yang dites (semua beneran jalan, bukan tempelan):
 | `.pdf info` / `.pdf extract 2` / `.pdf extract 1-3` | Tulis di caption dokumen atau reply PDF. Ekstraksi menghasilkan PDF baru, bukan teks. |
 | `.pdf merge` | Reply PDF pertama dengan melampirkan PDF kedua. Tulis `.pdf merge` di caption. Urutan hasil: kutipan dulu, lalu lampiran. Maksimal 8 MiB per dokumen (termasuk hasil), 200 halaman total. |
 | `.tarot [single/3/celtic/love/yes-no] [pertanyaan]` | 78 kartu tanpa pengulangan per bacaan. Tanpa mode: 3 kartu. Pertanyaan opsional, maksimal 300 karakter. |
+| `.pinterest <link>` / `.pin <link>` | Unduh foto atau video dari satu Pin publik (`pinterest.com/pin/...` atau `pin.it`). Audio asli tetap di dalam MP4 kalau tersedia. |
 | `.tiktok` / `.yt` | Unduh video publik; butuh `yt-dlp` di PATH PM2 atau `YTDLP_PATH` di `.env` |
 | `.ytmp3` / `.ytsearch` | Unduh audio atau cari video YouTube |
 | `.ig` | Foto/video dari embed publik postingan atau Reel Instagram; maksimal 10 item per command |
@@ -646,10 +653,10 @@ Cek `pm2 logs`. Kalau `Logged out`, itu bukan crash — itu sinyal harus scan QR
 | Metrik | Nilai |
 |---|---|
 | Berkas sumber | Lihat `git ls-files "*.js"` |
-| Modul JS di `src/lib` | 31 |
-| Command dengan metadata aktif | 137, di luar alias |
+| Modul JS di `src/lib` | 33 |
+| Command dengan metadata aktif | 138, di luar alias |
 | File database yang dikonfigurasi | 14 |
-| Hasil suite otomatis pada revisi ini | 409 lulus, tanpa gagal atau skip (`npm test`) |
+| Tes otomatis | Jalankan `npm test` untuk hasil revisi yang dipakai. |
 | Dependensi runtime | 13 |
 | RAM proses | Lihat `pm2 list` di deployment sendiri |
 | Bahasa | JavaScript (CommonJS) |

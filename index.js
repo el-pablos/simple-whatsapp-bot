@@ -538,7 +538,8 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
     // WhatsApp validates the companion OS for phone linking, not the bot's display name.
     browser: options?.mode === 'code' ? ['Windows', 'Chrome', '131.0.0'] : [config.botName, 'Chrome', '120.0.0.0'],
     syncFullHistory: false,
-    markOnlineOnConnect: false
+    markOnlineOnConnect: false,
+    getMessage: async key => require('./src/lib/sound-sticker').getSoundSticker(key)
   });
 
   // Requesting a code sets a provisional `me.id` before the phone accepts it.

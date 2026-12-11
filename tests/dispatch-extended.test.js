@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const Module = require('node:module');
+const { Readable } = require('node:stream');
 const chatFixture = require('./support/chat-fixture');
 const axios = require('axios');
 const ytdlp = require('../src/lib/ytdlp');
@@ -50,10 +51,9 @@ function mockMediaDownload(t) {
     if (name === '@whiskeysockets/baileys') {
       return {
         ...baileys,
-        downloadMediaMessage: async ({ message }) => {
-          if (message && message.stickerMessage) return MEDIA.webp;
-          if (message && message.imageMessage) return MEDIA.png;
-          return MEDIA.png;
+        downloadMediaMessage: async ({ message }, mode) => {
+          const bytes = message?.stickerMessage ? MEDIA.webp : MEDIA.png;
+          return mode === 'stream' ? Readable.from([bytes]) : bytes;
         }
       };
     }

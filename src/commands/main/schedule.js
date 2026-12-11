@@ -7,7 +7,7 @@ module.exports = {
   name: 'schedule',
   description: 'Schedule a daily message (group admins only in groups)',
   usage: '.schedule <HH:MM> <message> | .schedule list | .schedule remove <id>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     try {
       const chatId = msg.key.remoteJid;
       if (isGroup(chatId) && !isOwner(sock, msg) && !(await isGroupAdmin(sock, chatId, getSender(msg)))) {
@@ -81,9 +81,9 @@ module.exports = {
       return sock.sendMessage(chatId, {
         text: `Scheduled message set for ${time} (${config.timezone}).\nCurrent local time: ${now.hhmm}`
       }, { quoted: msg });
-    } catch (error) {
-      console.error('Schedule command error:', error);
-      return sock.sendMessage(msg.key.remoteJid, { text: '❌ Error: Failed to process schedule command.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      return sock.sendMessage(msg.key.remoteJid, { text: '❌ Error: Failed to process schedule command.' });
     }
   }
 };

@@ -178,6 +178,12 @@ Moonveil World adalah dunia RPG persisten di dalam bot. Pemain bisa daftar, teba
 ### 🤖 Auto-Reply Trigger
 `.addtrigger Halo|Halo juga! Ada yang bisa dibantu?` — bisa juga pakai media: reply ke sticker/gambar/video, atau lampirin langsung sambil nulis caption `.addtrigger trigger`, jadi bisa bikin auto-reply sticker. Semua tersimpan per grup, bisa dihapus lewat `.deltrigger`.
 
+### Catatan dan todo pribadi
+
+`.catatan tambah <isi>` menyimpan catatan. `.catatan todo <isi>` atau `.todo <isi>` membuat tugas. `.catatan list`, `.notes`, atau `.todo` menampilkan daftar milik pengirim. `.catatan selesai <id>` membalik status **todo**; `.catatan hapus <id>` menghapus satu item. ID harus bilangan bulat positif, bukan potongan teks.
+
+Perintah boleh dipanggil dari grup, tapi daftar dan konfirmasi hanya dikirim ke DM pengirim, tanpa kutipan. Kalau DM gagal, bot tidak mengirim isi catatan ke grup. **Ketik isi sensitif di DM sejak awal:** pesan yang sudah diketik di grup tetap terlihat oleh anggotanya. Catatan lama tetap memakai `notes.json`; akun LID dan nomor telepon tidak digabung berdasarkan kemiripan angka.
+
 ### 📥 Downloader & Tools
 TikTok (tanpa watermark), YouTube MP3/video, Instagram, pencarian YouTube, sticker maker (caption `.sticker` atau `.s`, reply, atau URL), konversi sticker ke gambar, video ke MP3, harga crypto + TP/SL otomatis, top gainer/loser 24 jam, cuaca tanpa API key, berita Indonesia, berita anime, gambar random, dan polling/voting.
 
@@ -449,6 +455,8 @@ Semantik keluar prosesnya jelas:
 - **Exit 1** → koneksi gagal terus / error fatal. PM2 **restart** otomatis.
 - **SIGINT/SIGTERM** → shutdown rapi: timer dihentikan, data pending di-flush ke disk, baru proses mati. Poin dan jadwal gak ilang.
 
+DM gangguan hanya memuat jenis kejadian dan, untuk perintah, nama perintah terdaftar. Tidak ada kutipan, isi pesan, identitas pengirim/grup, atau detail exception. Bot mencoba paling sering sekali per 10 detik; kejadian yang sama ditahan 5 menit. Tidak ada antrean atau kirim ulang. Kalau pengiriman macet, proses fatal menunggu maksimal 1,5 detik sebelum shutdown; perintah lain tidak menunggu.
+
 Mau lihat kesehatan bot dari WhatsApp? Kirim `.performance` — bot lapor uptime, jumlah pesan, rata-rata waktu respons, rasio hit cache, dan pemakaian memori.
 
 ---
@@ -459,6 +467,7 @@ Mau lihat kesehatan bot dari WhatsApp? Kirim `.performance` — bot lapor uptime
 |---|---|---|---|
 | `OWNER_NUMBER` | ✅ | — | nomor HP pemilik, format internasional tanpa `+`. Jadi owner penuh. |
 | `OWNER_JIDS` | ❌ | kosong | JID tambahan (misal LID), pisah koma |
+| `OWNER_ERROR_ALERTS` | ❌ | `true` | `false` mematikan DM gangguan perintah/proses. Tujuan: `OWNER_NUMBER`, atau JID pribadi valid pertama di `OWNER_JIDS`. Tanpa tujuan atau koneksi aktif, tidak dikirim. |
 | `BOT_NAME` | ❌ | `Moonveil` | nama yang muncul di log |
 | `OWNER_NAME` | ❌ | `Moonveil` | tampil di `.owner` |
 | `OWNER_GITHUB` | ❌ | `el-pablos` | username GitHub di `.owner` |

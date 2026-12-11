@@ -46,7 +46,7 @@ module.exports = {
   name: 'pdf',
   description: 'Lihat info, ambil halaman, atau gabungkan dua PDF',
   usage,
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const reply = text => sock.sendMessage(msg.key.remoteJid, { text }, { quoted: msg });
     const sub = args[0]?.toLowerCase();
     if (!['info', 'extract', 'merge'].includes(sub)) return reply(usage);
@@ -70,6 +70,7 @@ module.exports = {
       for (const doc of docs) buffers.push(await download(doc));
       result = await runPdf({ sub, buffers, range });
     } catch (err) {
+      if (!(err instanceof InputError)) onFailure?.();
       return reply(err instanceof InputError ? err.message : 'Gagal mengunduh atau memproses PDF. Coba PDF yang lebih kecil atau kirim ulang.');
     }
     if (result.text) return reply(result.text);

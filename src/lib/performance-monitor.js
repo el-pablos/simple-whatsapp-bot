@@ -91,9 +91,9 @@ class PerformanceMonitor {
   /**
    * Record error occurrence
    */
-  recordError(error, context = '') {
+  recordError(context) {
     this.metrics.errorCount++;
-    console.error(`Performance Monitor: Error in ${context}:`, error.message);
+    console.error(`Performance Monitor: Error in ${context}`);
   }
 
   /**

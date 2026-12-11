@@ -23,7 +23,7 @@ function scalar(input) {
 module.exports = {
   name: 'hitung', description: 'Kalkulator, konversi satuan, dan kurs referensi',
   usage: '.hitung 2+2 | .hitung 100 km to mile | .hitung 100 USD ke IDR',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const reply = text => sock.sendMessage(msg.key.remoteJid, { text }, { quoted: msg });
     const input = args.join(' ').trim();
     if (!input) return reply('Contoh: .hitung sqrt(144), .hitung 100 km to mile, .hitung 100 USD ke IDR');
@@ -42,7 +42,10 @@ module.exports = {
         const rate = data?.rates?.[dest];
         if (data?.result !== 'success' || data.base_code !== src || !Number.isFinite(rate) || rate <= 0 || !Number.isFinite(amount * rate)) return reply('Kurs pasangan ini belum tersedia.');
         return reply(`🧮 ${amount} ${src} = ${(amount * rate).toLocaleString('id-ID', { maximumFractionDigits: 2 })} ${dest} (kurs referensi ExchangeRate-API)`);
-      } catch { return reply('Gagal ambil kurs. Coba lagi nanti.'); }
+      } catch {
+        onFailure?.();
+        return reply('Gagal ambil kurs. Coba lagi nanti.');
+      }
     }
     try {
       const value = unit(amount, from).toNumber(to);

@@ -56,7 +56,7 @@ module.exports = {
   name: 'ig',
   description: 'Download foto/video Instagram post atau Reel publik',
   usage: '.ig <link post atau Reel publik>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const reply = body => sock.sendMessage(msg.key.remoteJid, body, { quoted: msg });
     const path = postPath(args[0]);
     if (!path) return reply({ text: 'Masukkan link post atau Reel Instagram publik. Contoh: .ig https://www.instagram.com/p/...' });
@@ -70,8 +70,8 @@ module.exports = {
         ...request, responseType: 'text', maxContentLength: 2 * 1024 * 1024
       });
       items = getMedia(data, shortcode);
-    } catch (error) {
-      console.error('Instagram public embed failed:', error.response?.status || error.code || error.name);
+    } catch {
+      onFailure?.();
       items = [];
     }
 
@@ -87,8 +87,8 @@ module.exports = {
         if (!payload) continue;
         await reply(payload);
         sent++;
-      } catch (error) {
-        console.error('Instagram media failed:', error.response?.status || error.code || error.name);
+      } catch {
+        onFailure?.();
       }
     }
 

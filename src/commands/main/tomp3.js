@@ -12,7 +12,7 @@ module.exports = {
   name: 'tomp3',
   description: 'Convert a video or voice note to MP3 audio',
   usage: '.tomp3 (kirim video/voice note dengan caption ini atau reply medianya)',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const chatId = msg.key.remoteJid;
     let tempInput = null;
     let tempOutput = null;
@@ -54,9 +54,9 @@ module.exports = {
         mimetype: 'audio/mpeg',
         fileName: 'audio.mp3'
       }, { quoted: msg });
-    } catch (error) {
-      console.error('tomp3 error:', error.message);
-      await sock.sendMessage(chatId, { text: 'Failed to convert media to MP3.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(chatId, { text: 'Failed to convert media to MP3.' });
     } finally {
       for (const file of [tempInput, tempOutput]) {
         if (file) await fs.promises.rm(file, { force: true }).catch(() => {});

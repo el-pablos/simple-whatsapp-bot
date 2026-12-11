@@ -4,7 +4,7 @@ module.exports = {
   name: 'broadcast',
   description: 'Broadcast a message to all groups (owner only)',
   usage: '.broadcast <message>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const jid = msg.key.remoteJid;
     if (!isOwner(sock, msg)) {
       return sock.sendMessage(jid, { text: 'Owner only command.' }, { quoted: msg });
@@ -17,8 +17,9 @@ module.exports = {
     let chats;
     try {
       chats = await sock.groupFetchAllParticipating();
-    } catch (error) {
-      return sock.sendMessage(jid, { text: `Could not fetch groups: ${error.message}` }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      return sock.sendMessage(jid, { text: 'Could not fetch groups.' });
     }
 
     const groupJids = Object.keys(chats || {});
@@ -28,8 +29,8 @@ module.exports = {
         await sock.sendMessage(groupJid, { text: `[Broadcast]\n${text}` });
         sent++;
         await new Promise(resolve => setTimeout(resolve, 1000));
-      } catch (error) {
-        console.error(`Broadcast failed for ${groupJid}:`, error.message);
+      } catch {
+        onFailure?.();
       }
     }
 

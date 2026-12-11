@@ -4,7 +4,7 @@ let nextRequest = 0;
 
 module.exports = {
   name: 'lokasi', description: 'Cari tempat di Indonesia lewat OpenStreetMap', usage: '.lokasi <tempat umum>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const reply = text => sock.sendMessage(msg.key.remoteJid, { text }, { quoted: msg });
     const query = args.join(' ').trim();
     if (!query || query.length > 160) return reply('Contoh: .lokasi monas jakarta (nama tempat umum, maksimal 160 karakter).');
@@ -33,7 +33,10 @@ module.exports = {
       text = results.length ? `${results.join('\n\n')}\n\n© OpenStreetMap contributors` : `Tempat “${query}” nggak ketemu di Indonesia.`;
       if (cache.size >= 64) cache.delete(cache.keys().next().value);
       cache.set(key, { text, until: now + 3600000 });
-    } catch { text = 'Pencarian tempat belum tersedia. Coba lagi nanti.'; }
+    } catch {
+      onFailure?.();
+      text = 'Pencarian tempat belum tersedia. Coba lagi nanti.';
+    }
     return reply(text);
   }
 };

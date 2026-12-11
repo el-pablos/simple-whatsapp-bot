@@ -4,7 +4,7 @@ module.exports = {
   name: 'add',
   description: 'Add a member to the group (admin only)',
   usage: '.add <phone number>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const jid = msg.key.remoteJid;
     if (!isGroup(jid)) {
       return sock.sendMessage(jid, { text: 'This command can only be used in groups.' }, { quoted: msg });
@@ -35,9 +35,9 @@ module.exports = {
         text: `Added ${mentionJid(target)}.`,
         mentions: [target]
       }, { quoted: msg });
-    } catch (error) {
-      console.error('Add member error:', error);
-      await sock.sendMessage(jid, { text: `Failed to add member: ${error.message}` }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(jid, { text: 'Failed to add member.' });
     }
   }
 };

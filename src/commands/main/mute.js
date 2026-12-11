@@ -4,7 +4,7 @@ module.exports = {
   name: 'mute',
   description: 'Mute group (admin only)',
   usage: '.mute',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const jid = msg.key.remoteJid;
     if (!isGroup(jid)) {
       return sock.sendMessage(jid, { text: 'This command can only be used in groups.' }, { quoted: msg });
@@ -19,8 +19,9 @@ module.exports = {
     try {
       await sock.groupSettingUpdate(jid, 'announcement');
       await sock.sendMessage(jid, { text: 'Group muted (only admins can send messages).' }, { quoted: msg });
-    } catch (error) {
-      await sock.sendMessage(jid, { text: `Failed to mute group: ${error.message}` }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(jid, { text: 'Failed to mute group.' });
     }
   }
 };

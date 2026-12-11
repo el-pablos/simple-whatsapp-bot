@@ -5,7 +5,7 @@ module.exports = {
   name: 'alert',
   description: 'Set price alerts: .alert <symbol> <price> [above|below] | .alert list | .alert remove <symbol>',
   usage: '.alert btc 100000 above | .alert list | .alert remove btc',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     try {
       const chatId = msg.key.remoteJid;
       const user = normalizeJid(getSender(msg) || chatId);
@@ -59,9 +59,9 @@ module.exports = {
       return sock.sendMessage(chatId, {
         text: `Alert set for ${symbol.toUpperCase()} ${direction} $${price}.`
       }, { quoted: msg });
-    } catch (error) {
-      console.error('Alert command error:', error);
-      return sock.sendMessage(msg.key.remoteJid, { text: '❌ Error: Failed to process alert command.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      return sock.sendMessage(msg.key.remoteJid, { text: '❌ Error: Failed to process alert command.' });
     }
   }
 };

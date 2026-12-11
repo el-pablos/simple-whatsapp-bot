@@ -4,7 +4,7 @@ module.exports = {
   name: 'link',
   description: 'Get the group invite link (admin only)',
   usage: '.link',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const jid = msg.key.remoteJid;
     if (!isGroup(jid)) {
       return sock.sendMessage(jid, { text: 'This command can only be used in groups.' }, { quoted: msg });
@@ -16,8 +16,9 @@ module.exports = {
     try {
       const code = await sock.groupInviteCode(jid);
       await sock.sendMessage(jid, { text: `Group Link: https://chat.whatsapp.com/${code}` }, { quoted: msg });
-    } catch (error) {
-      await sock.sendMessage(jid, { text: `Failed to get group link: ${error.message}` }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(jid, { text: 'Failed to get group link.' });
     }
   }
 };

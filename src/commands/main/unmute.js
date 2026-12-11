@@ -4,7 +4,7 @@ module.exports = {
   name: 'unmute',
   description: 'Unmute group (admin only)',
   usage: '.unmute',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const jid = msg.key.remoteJid;
     if (!isGroup(jid)) {
       return sock.sendMessage(jid, { text: 'This command can only be used in groups.' }, { quoted: msg });
@@ -19,8 +19,9 @@ module.exports = {
     try {
       await sock.groupSettingUpdate(jid, 'not_announcement');
       await sock.sendMessage(jid, { text: 'Group unmuted (everyone can send messages).' }, { quoted: msg });
-    } catch (error) {
-      await sock.sendMessage(jid, { text: `Failed to unmute group: ${error.message}` }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(jid, { text: 'Failed to unmute group.' });
     }
   }
 };

@@ -7,7 +7,7 @@ module.exports = {
   name: 'ytmp3',
   description: 'Download audio YouTube (MP3)',
   usage: '.ytmp3 <youtube_url>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const url = args[0];
 
     // Validate URL
@@ -26,6 +26,7 @@ module.exports = {
         result.url;
 
       if (!audioUrl) {
+        onFailure?.();
         return await sock.sendMessage(msg.key.remoteJid, {
           text: formatError('Download failed', 'Could not find audio download link')
         }, { quoted: msg });
@@ -47,6 +48,7 @@ module.exports = {
 
       // Validate file size
       if (audioRes.data.length < 10 * 1024) {
+        onFailure?.();
         return await sock.sendMessage(msg.key.remoteJid, {
           text: formatError('Download failed', 'Audio file too small, likely an error')
         }, { quoted: msg });
@@ -68,12 +70,11 @@ module.exports = {
         },
         { quoted: msg }
       );
-    } catch (e) {
-      console.error('ytmp3 error:', e.message);
+    } catch {
+      onFailure?.();
       await sock.sendMessage(
         msg.key.remoteJid,
-        { text: formatError('Download failed', e.message) },
-        { quoted: msg }
+        { text: formatError('Download failed') }
       );
     }
   }

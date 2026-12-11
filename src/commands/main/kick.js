@@ -4,7 +4,7 @@ module.exports = {
   name: 'kick',
   description: 'Remove a member from the group (admin only)',
   usage: '.kick @user | reply | <phone number>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const jid = msg.key.remoteJid;
     if (!isGroup(jid)) {
       return sock.sendMessage(jid, { text: 'This command can only be used in groups.' }, { quoted: msg });
@@ -31,9 +31,9 @@ module.exports = {
         text: `Removed ${mentionJid(target)}.`,
         mentions: [target]
       }, { quoted: msg });
-    } catch (error) {
-      console.error('Kick error:', error);
-      await sock.sendMessage(jid, { text: 'An error occurred while removing the member from the group.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(jid, { text: 'An error occurred while removing the member from the group.' });
     }
   }
 };

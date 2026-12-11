@@ -7,13 +7,14 @@ function envList(name) {
     .filter(Boolean);
 }
 
-const ownerNumber = String(process.env.OWNER_NUMBER || '').replace(/[^0-9]/g, '');
+const ownerNumber = String(process.env.OWNER_NUMBER || '').trim().replace(/^\+/, '');
 
 module.exports = {
   botName: process.env.BOT_NAME || 'Moonveil',
   ownerName: process.env.OWNER_NAME || 'Moonveil',
   // Human owner's number. The bot account is also treated as an owner fallback.
-  ownerNumber,
+  ownerNumber: /^[1-9]\d{0,14}$/.test(ownerNumber) ? ownerNumber : '',
+  ownerErrorAlerts: process.env.OWNER_ERROR_ALERTS !== 'false',
   ownerJids: envList('OWNER_JIDS'),
   ownerGithub: process.env.OWNER_GITHUB || 'el-pablos',
   commandPrefix: process.env.COMMAND_PREFIX || '.',

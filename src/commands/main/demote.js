@@ -4,7 +4,7 @@ module.exports = {
   name: 'demote',
   description: 'Demote an admin to member (admin only)',
   usage: '.demote @user | reply | <phone number>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const jid = msg.key.remoteJid;
     if (!isGroup(jid)) {
       return sock.sendMessage(jid, { text: 'This command can only be used in groups.' }, { quoted: msg });
@@ -31,9 +31,9 @@ module.exports = {
         text: `Demoted ${mentionJid(target)} to member.`,
         mentions: [target]
       }, { quoted: msg });
-    } catch (error) {
-      console.error('Demote error:', error);
-      await sock.sendMessage(jid, { text: `Failed to demote: ${error.message}` }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(jid, { text: 'Failed to demote.' });
     }
   }
 };

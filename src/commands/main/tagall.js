@@ -7,7 +7,7 @@ module.exports = {
   name: 'tagall',
   description: 'Hidetag: mention semua member grup tanpa nomor kelihatan (admin only)',
   usage: '.tagall [pesan] | .h [pesan]',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const jid = msg.key.remoteJid;
     if (!isGroup(jid)) {
       return sock.sendMessage(jid, { text: 'Command ini cuma bisa dipakai di grup.' }, { quoted: msg });
@@ -30,8 +30,9 @@ module.exports = {
       }
       const text = args.length ? args.join(' ') : `🏷️ Tag ${mentions.length} member`;
       await sock.sendMessage(jid, { text, mentions }, { quoted: msg });
-    } catch (error) {
-      await sock.sendMessage(jid, { text: `Gagal tag member: ${error.message}` }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(jid, { text: 'Gagal tag member.' });
     }
   }
 };

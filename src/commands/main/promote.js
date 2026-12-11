@@ -4,7 +4,7 @@ module.exports = {
   name: 'promote',
   description: 'Promote a member to admin (admin only)',
   usage: '.promote @user | reply | <phone number>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const jid = msg.key.remoteJid;
     if (!isGroup(jid)) {
       return sock.sendMessage(jid, { text: 'This command can only be used in groups.' }, { quoted: msg });
@@ -31,9 +31,9 @@ module.exports = {
         text: `Promoted ${mentionJid(target)} to admin.`,
         mentions: [target]
       }, { quoted: msg });
-    } catch (error) {
-      console.error('Promote error:', error);
-      await sock.sendMessage(jid, { text: `Failed to promote: ${error.message}` }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(jid, { text: 'Failed to promote.' });
     }
   }
 };

@@ -4,7 +4,7 @@ const parser = new Parser();
 module.exports = {
   name: 'canva',
   description: 'Cek status layanan Canva',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const feedUrl = 'https://www.canvastatus.com/history.rss';
     try {
       const feed = await parser.parseURL(feedUrl);
@@ -13,8 +13,9 @@ module.exports = {
         text += `• ${item.title}\n${item.link}\n${item.pubDate}\n\n`;
       });
       await sock.sendMessage(msg.key.remoteJid, { text }, { quoted: msg });
-    } catch (e) {
-      await sock.sendMessage(msg.key.remoteJid, { text: 'Gagal mengambil status Canva.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(msg.key.remoteJid, { text: 'Gagal mengambil status Canva.' });
     }
   }
 }; 

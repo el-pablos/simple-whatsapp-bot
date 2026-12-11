@@ -34,12 +34,13 @@ module.exports = {
   name: 'gempa',
   description: 'Info gempa terkini dari BMKG',
   usage: '.gempa',
-  async execute(sock, msg) {
+  async execute(sock, msg, _args, onFailure) {
     let text;
     try {
       const { data } = await axios.get(URL, { timeout: 10000 });
       text = formatQuake(data?.Infogempa?.gempa);
     } catch {
+      onFailure?.();
       text = 'Gagal mengambil data BMKG. Coba lagi nanti.';
     }
     return sock.sendMessage(msg.key.remoteJid, { text }, { quoted: msg });

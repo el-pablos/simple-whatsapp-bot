@@ -32,6 +32,8 @@ const sewa = require('./src/lib/sewa');
 const { hasLinkedSession, pairingOptions, createPairingHandler } = require('./src/lib/pairing');
 const { createLimiter, createChatQueue } = require('./src/lib/concurrency');
 
+const ownerAlerts = require('./src/lib/owner-alerts').createOwnerAlerts();
+
 const maxConcurrent = Number(process.env.MAX_CONCURRENT_MESSAGES ?? 4);
 const enqueueMessage = createChatQueue(createLimiter(maxConcurrent));
 
@@ -482,22 +484,28 @@ async function handleMessage(sock, msg, type) {
     const command = aliases.resolve(args.shift());
     if (!command || !commandLoader.hasCommand(command)) return;
 
-    console.log('COMMAND TRIGGERED:', command, args);
+    console.log('COMMAND TRIGGERED:', command);
+    let failed = false;
+    const onFailure = () => {
+      if (failed) return;
+      failed = true;
+      performanceMonitor.recordError(`command:${command}`);
+      void ownerAlerts.report('command', command, sock);
+    };
     try {
       const cmd = await commandLoader.getCommand(command);
       if (!cmd) {
-        return sock.sendMessage(jid, { text: '❌ Failed to load command.' }, { quoted: msg });
+        onFailure();
+        return await sock.sendMessage(jid, { text: '❌ Failed to load command.' });
       }
-      await cmd.execute(sock, msg, args);
-      performanceMonitor.recordCommand(command, startTime);
-    } catch (error) {
-      console.error(`Error executing command ${command}:`, error);
-      performanceMonitor.recordError(error, `command:${command}`);
-      await sock.sendMessage(jid, { text: `❌ Command failed: ${error.message}` }, { quoted: msg }).catch(() => {});
+      await cmd.execute(sock, msg, args, onFailure);
+      if (!failed) performanceMonitor.recordCommand(command, startTime);
+    } catch {
+      onFailure();
+      await sock.sendMessage(jid, { text: '❌ Perintah gagal. Coba lagi nanti.' }).catch(() => {});
     }
   } catch (error) {
-    console.error('Error processing message:', error.message);
-    performanceMonitor.recordError(error, 'message_processing');
+    performanceMonitor.recordError('message_processing');
   }
 }
 
@@ -562,6 +570,7 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
     if (!connection) return pairing;
 
     if (connection === 'close') {
+      ownerAlerts.close(sock);
       const reason = lastDisconnect?.error?.message || 'unknown';
       connectionHealth.connectionClosed(reason);
       clearBackgroundIntervals();
@@ -608,6 +617,7 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
         clearTimeout(reconnectTimer);
         reconnectTimer = null;
       }
+      ownerAlerts.open(sock);
       connectionHealth.connectionOpened();
       console.log(chalk.green(`${config.botName} is ready!`));
 
@@ -687,8 +697,7 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
       enqueueMessage(message?.key?.remoteJid || 'unknown', () =>
         withRewardEvent(message, () => handleMessage(sock, message, type))
       ).catch(error => {
-        console.error('Error processing message:', error?.message || error);
-        performanceMonitor.recordError(error, 'message_processing');
+        performanceMonitor.recordError('message_processing');
       })
     ));
   });
@@ -697,6 +706,7 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
 }
 
 async function stopBackground() {
+  ownerAlerts.close();
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
@@ -722,20 +732,27 @@ async function shutdown(exitCode = 0) {
   process.exit(exitCode);
 }
 
+function installProcessErrorHandlers(process, report, stop) {
+  process.on('unhandledRejection', () => {
+    console.error('Unhandled rejection');
+    void report('rejection');
+  });
+  process.on('uncaughtException', async () => {
+    console.error('Uncaught exception');
+    try { await report('fatal'); }
+    finally { await stop(1).catch(() => process.exit(1)); }
+  });
+}
+
 if (require.main === module) {
-  process.on('unhandledRejection', reason => {
-    console.error('Unhandled rejection:', reason instanceof Error ? reason.stack || reason.message : reason);
-  });
-  process.on('uncaughtException', error => {
-    console.error('Uncaught exception:', error.stack || error.message);
-    shutdown(1).catch(() => process.exit(1));
-  });
+  installProcessErrorHandlers(process, ownerAlerts.report, shutdown);
   process.once('SIGINT', () => shutdown());
   process.once('SIGTERM', () => shutdown());
   startBot().catch(error => {
-    console.error(chalk.red('Failed to start bot:'), error);
+    console.error(chalk.red('Failed to start bot.'));
+    void ownerAlerts.report('fatal');
     process.exitCode = 1;
   });
 }
 
-module.exports = { startBot, stopBackground };
+module.exports = { startBot, stopBackground, installProcessErrorHandlers };

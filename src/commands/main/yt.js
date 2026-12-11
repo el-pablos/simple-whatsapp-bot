@@ -6,7 +6,7 @@ module.exports = {
   name: 'yt',
   description: 'Download a YouTube video (requires yt-dlp)',
   usage: '.yt <youtube_url>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const chatId = msg.key.remoteJid;
     const url = args[0];
     if (!url || !isValidYouTubeUrl(url)) {
@@ -34,14 +34,14 @@ module.exports = {
         caption: 'YouTube video'
       }, { quoted: msg });
     } catch (error) {
+      onFailure?.();
       const loginRequired = /sign in to confirm|login required|log in to access/i.test(error.stderr || error.message || '');
-      console.error('YouTube download/send failed:', loginRequired ? 'LOGIN_REQUIRED' : (error.code || error.name));
       const message = loginRequired
         ? 'YouTube meminta login dari server ini. Video belum bisa diunduh.'
         : error.code === 'YT_DLP_NOT_INSTALLED'
           ? 'YouTube video download requires *yt-dlp* on the server.'
           : formatError('Video YouTube tidak bisa diunduh atau dikirim.');
-      await sock.sendMessage(chatId, { text: message }, { quoted: msg });
+      await sock.sendMessage(chatId, { text: message });
     } finally {
       if (downloaded) await downloaded.cleanup().catch(() => {});
     }

@@ -13,7 +13,7 @@ module.exports = {
   name: 'sticker',
   description: 'Convert an image, video, or image URL to a sticker',
   usage: '.sticker (kirim foto/video dengan caption ini, reply media, atau kirim URL) | alias .s',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     let tempInput = null;
     let tempOutput = null;
 
@@ -85,9 +85,9 @@ module.exports = {
 
       const stickerBuffer = await fs.promises.readFile(tempOutput);
       await sock.sendMessage(msg.key.remoteJid, { sticker: stickerBuffer }, { quoted: msg });
-    } catch (error) {
-      console.error('Sticker command error:', error);
-      await sock.sendMessage(msg.key.remoteJid, { text: '❌ Failed to create sticker.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(msg.key.remoteJid, { text: '❌ Failed to create sticker.' });
     } finally {
       for (const file of [tempInput, tempOutput]) {
         if (file) await fs.promises.rm(file, { force: true }).catch(() => {});

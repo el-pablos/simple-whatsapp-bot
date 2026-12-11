@@ -114,7 +114,7 @@ class CommandLoader {
       return command;
       
     } catch (error) {
-      console.error(`Command Loader: Error loading command '${commandName}':`, error.message);
+      console.error(`Command Loader: Error loading command '${commandName}'`);
       return null;
     }
   }

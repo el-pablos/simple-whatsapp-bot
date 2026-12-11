@@ -18,7 +18,7 @@ module.exports = {
   name: 'addtrigger',
   description: 'Add an auto-reply trigger (group admin only)',
   usage: '.addtrigger <trigger>|<response>, reply media, atau kirim media dengan caption .addtrigger <trigger>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const chatId = msg.key.remoteJid;
     try {
       if (!isGroup(chatId)) {
@@ -96,9 +96,9 @@ module.exports = {
       return sock.sendMessage(chatId, {
         text: `✅ Trigger added.\nTrigger: "${triggerText}"\nResponse: "${response}"`
       }, { quoted: msg });
-    } catch (error) {
-      console.error('Addtrigger command error:', error);
-      return sock.sendMessage(chatId, { text: `❌ Failed to add trigger: ${error.message}` }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      return sock.sendMessage(chatId, { text: '❌ Failed to add trigger.' });
     }
   }
 };

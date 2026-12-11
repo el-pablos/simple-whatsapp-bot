@@ -5,7 +5,7 @@ module.exports = {
   name: 'tiktok',
   description: 'Download video publik TikTok (requires yt-dlp)',
   usage: '.tiktok <url>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const jid = msg.key.remoteJid;
     const url = args[0];
     const reply = body => sock.sendMessage(jid, body, { quoted: msg });
@@ -22,10 +22,10 @@ module.exports = {
         fileName: 'tiktok.mp4'
       });
     } catch (error) {
+      onFailure?.();
       const reason = error.code === 'YT_DLP_NOT_INSTALLED'
         ? 'yt-dlp tidak tersedia di server.'
         : 'Video publik tidak bisa diunduh atau dikirim.';
-      console.error('TikTok download/send failed:', String(error.code || error.signal || error.name));
       await reply({ text: `Gagal download TikTok: ${reason}` });
     } finally {
       if (downloaded) await downloaded.cleanup().catch(() => {});

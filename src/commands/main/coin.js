@@ -4,7 +4,7 @@ module.exports = {
   name: 'coin',
   description: 'Get crypto info and simple TP/SL from CoinGecko',
   usage: '.coin <symbol or name> [currency]',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     if (!args.length) {
       return sock.sendMessage(msg.key.remoteJid, { text: 'Usage: .coin <symbol or name> [currency]' }, { quoted: msg });
     }
@@ -63,9 +63,9 @@ module.exports = {
 *SL (Stop Loss):* ${symbol}${format(price * 0.97)} (-3%)`;
 
       await sock.sendMessage(msg.key.remoteJid, { text }, { quoted: msg });
-    } catch (error) {
-      console.error('Coin error:', error.message);
-      await sock.sendMessage(msg.key.remoteJid, { text: 'Failed to fetch coin data.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(msg.key.remoteJid, { text: 'Failed to fetch coin data.' });
     }
   }
 };

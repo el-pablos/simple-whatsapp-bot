@@ -5,7 +5,7 @@ module.exports = {
   name: 'performance',
   description: 'Show bot performance metrics (Admin only)',
   usage: '.performance [summary|full|export]',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     try {
       const isUserAdmin = await isOwnerOrGroupAdmin(sock, msg, msg.key.remoteJid);
 
@@ -114,11 +114,11 @@ module.exports = {
           }, { quoted: msg });
       }
 
-    } catch (error) {
-      console.error('Performance command error:', error);
+    } catch {
+      onFailure?.();
       await sock.sendMessage(msg.key.remoteJid, { 
         text: '❌ Error retrieving performance data.' 
-      }, { quoted: msg });
+      });
     }
   },
 };

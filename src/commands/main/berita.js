@@ -4,7 +4,7 @@ const parser = new Parser();
 module.exports = {
   name: 'berita',
   description: 'Tampilkan berita Indonesia dari Google News, bisa filter keyword',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const feedUrl = 'https://news.google.com/rss?hl=id&gl=ID&ceid=ID:id';
     const keyword = args.join(' ').toLowerCase();
     try {
@@ -25,8 +25,9 @@ module.exports = {
         text += `• ${item.title}\n${item.link}\n${item.pubDate}\n\n`;
       });
       await sock.sendMessage(msg.key.remoteJid, { text }, { quoted: msg });
-    } catch (e) {
-      await sock.sendMessage(msg.key.remoteJid, { text: 'Gagal mengambil berita.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(msg.key.remoteJid, { text: 'Gagal mengambil berita.' });
     }
   }
 }; 

@@ -18,7 +18,7 @@ module.exports = {
   name: 'weather',
   description: 'Get weather information for a city (Open-Meteo, no API key)',
   usage: '.weather <city name>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const chatId = msg.key.remoteJid;
     const city = args.join(' ').trim();
     if (!city) {
@@ -75,11 +75,11 @@ module.exports = {
 
       await sock.sendMessage(chatId, { text }, { quoted: msg });
     } catch (error) {
-      console.error('Weather error:', error.message);
+      onFailure?.();
       const message = error.code === 'ECONNABORTED'
         ? '❌ Request timeout. Please try again.'
         : '❌ Failed to get weather information.';
-      await sock.sendMessage(chatId, { text: message }, { quoted: msg });
+      await sock.sendMessage(chatId, { text: message });
     }
   }
 };

@@ -6,7 +6,7 @@ module.exports = {
   name: 'portfolio',
   description: 'Track your favorite coins',
   usage: '.portfolio add <symbol> | .portfolio remove <symbol> | .portfolio show',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const chatId = msg.key.remoteJid;
     const user = normalizeJid(getSender(msg) || chatId);
     const db = await database.load('portfolio');
@@ -53,9 +53,9 @@ module.exports = {
         }
       });
       await sock.sendMessage(chatId, { text }, { quoted: msg });
-    } catch (error) {
-      console.error('Portfolio error:', error.message);
-      await sock.sendMessage(chatId, { text: 'Failed to fetch portfolio prices.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(chatId, { text: 'Failed to fetch portfolio prices.' });
     }
   }
 };

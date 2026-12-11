@@ -12,7 +12,7 @@ module.exports = {
   name: 'toimg',
   description: 'Convert a sticker to an image (PNG or JPG)',
   usage: '.toimg [png|jpg] (reply sticker, atau kirim sticker dengan caption ini) | alias .img',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const chatId = msg.key.remoteJid;
     let tempInput = null;
     let tempOutput = null;
@@ -48,9 +48,9 @@ module.exports = {
         image: await fs.promises.readFile(tempOutput),
         caption: 'Here is your image.'
       }, { quoted: msg });
-    } catch (error) {
-      console.error('toimg error:', error.message);
-      await sock.sendMessage(chatId, { text: 'Failed to convert sticker to image.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(chatId, { text: 'Failed to convert sticker to image.' });
     } finally {
       for (const file of [tempInput, tempOutput]) {
         if (file) await fs.promises.rm(file, { force: true }).catch(() => {});

@@ -6,7 +6,7 @@ module.exports = {
   name: 'hitung',
   description: 'Kalkulator matematika, konversi satuan, dan mata uang',
   usage: '.hitung <ekspresi> | .hitung 100 km to mile | .hitung 100 usd to idr',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const jid = msg.key.remoteJid;
     const input = args.join(' ').trim();
     if (!input) {
@@ -23,8 +23,9 @@ module.exports = {
         if (!rate) return sock.sendMessage(jid, { text: `Mata uang ${to} ga dikenal` }, { quoted: msg });
         const result = (amount * rate).toLocaleString(undefined, { maximumFractionDigits: 2 });
         await sock.sendMessage(jid, { text: `🧮 ${amount.toLocaleString()} ${from} = ${result} ${to}` }, { quoted: msg });
-      } catch (e) {
-        await sock.sendMessage(jid, { text: `Gagal ambil kurs: ${e.message}` }, { quoted: msg });
+      } catch {
+        onFailure?.();
+        await sock.sendMessage(jid, { text: 'Gagal ambil kurs.' });
       }
       return;
     }
@@ -34,8 +35,8 @@ module.exports = {
       try {
         const result = unit(parseFloat(uni[1]), uni[2]).to(uni[3]);
         await sock.sendMessage(jid, { text: `🧮 ${result.toString()}` }, { quoted: msg });
-      } catch (e) {
-        await sock.sendMessage(jid, { text: `Ga bisa konversi: ${e.message}` }, { quoted: msg });
+      } catch {
+        await sock.sendMessage(jid, { text: 'Ga bisa konversi.' });
       }
       return;
     }
@@ -43,8 +44,8 @@ module.exports = {
     try {
       const result = evaluate(input);
       await sock.sendMessage(jid, { text: `🧮 ${input} = ${typeof result === 'object' ? result.toString() : result}` }, { quoted: msg });
-    } catch (e) {
-      await sock.sendMessage(jid, { text: `Ga bisa ngitung: ${e.message}` }, { quoted: msg });
+    } catch {
+      await sock.sendMessage(jid, { text: 'Ga bisa ngitung.' });
     }
   }
 };

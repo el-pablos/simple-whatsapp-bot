@@ -27,7 +27,7 @@ module.exports = {
   name: 'birthday',
   description: 'Birthday reminders: .birthday add <MM-DD> | .birthday remove | .birthday list',
   usage: '.birthday add 12-25 | .birthday remove | .birthday list',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     try {
       const chatId = msg.key.remoteJid;
       const sender = normalizeJid(getSender(msg) || chatId);
@@ -93,9 +93,9 @@ module.exports = {
         text,
         mentions: entries.map(entry => entry.user)
       }, { quoted: msg });
-    } catch (error) {
-      console.error('Birthday command error:', error);
-      return sock.sendMessage(msg.key.remoteJid, { text: '❌ Error: Failed to process birthday command.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      return sock.sendMessage(msg.key.remoteJid, { text: '❌ Error: Failed to process birthday command.' });
     }
   }
 };

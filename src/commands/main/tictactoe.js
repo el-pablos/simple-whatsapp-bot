@@ -42,7 +42,7 @@ module.exports = {
   name: 'tictactoe',
   description: 'Tic Tac Toe: play XO with a friend in a group',
   usage: '.tictactoe start | .tictactoe join | .tictactoe <position 1-9>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const id = msg.key.remoteJid;
     const sender = normalizeJid(getSender(msg));
     const cmd = args[0]?.toLowerCase();
@@ -120,9 +120,9 @@ module.exports = {
       return sock.sendMessage(id, {
         text: `Giliran: ${games[id].turn} (@${games[id].players[games[id].turn === 'X' ? 0 : 1].split('@')[0]})\n${render(games[id].board)}`
       }, { quoted: msg });
-    } catch (error) {
-      console.error('TicTacToe command error:', error);
-      return sock.sendMessage(id, { text: '❌ Failed to process tictactoe command.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      return sock.sendMessage(id, { text: '❌ Failed to process tictactoe command.' });
     }
   }
 };

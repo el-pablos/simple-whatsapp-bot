@@ -5,7 +5,7 @@ module.exports = {
   name: 'listtriggers',
   description: 'List auto-reply triggers (group admin only)',
   usage: '.listtriggers',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const chatId = msg.key.remoteJid;
     try {
       if (!isGroup(chatId)) {
@@ -30,9 +30,9 @@ module.exports = {
       return sock.sendMessage(chatId, {
         text: `📝 Auto-reply triggers:\n\n${text}\n\nTotal: ${entries.length}`
       }, { quoted: msg });
-    } catch (error) {
-      console.error('Listtriggers command error:', error);
-      return sock.sendMessage(chatId, { text: '❌ Failed to list triggers.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      return sock.sendMessage(chatId, { text: '❌ Failed to list triggers.' });
     }
   }
 };

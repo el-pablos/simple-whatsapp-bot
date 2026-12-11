@@ -5,7 +5,7 @@ module.exports = {
   description: 'Generate QR code dari teks atau URL',
   usage: '.qrcode <teks atau url>',
   aliases: ['qr'],
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const jid = msg.key.remoteJid;
     const content = args.join(' ').trim();
     if (!content) {
@@ -16,8 +16,9 @@ module.exports = {
       const isUrl = /^https?:\/\//i.test(content);
       const caption = isUrl ? `QR Code buat: ${content}` : `QR Code generated`;
       await sock.sendMessage(jid, { image: buffer, caption }, { quoted: msg });
-    } catch (error) {
-      await sock.sendMessage(jid, { text: `Gagal generate QR: ${error.message}` }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(jid, { text: 'Gagal generate QR.' });
     }
   }
 };

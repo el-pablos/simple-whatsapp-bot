@@ -6,7 +6,7 @@ module.exports = {
   name: 'pdf',
   description: 'PDF tools: info halaman, extract halaman',
   usage: '.pdf info (reply PDF) | .pdf extract 1-3 (reply PDF)',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const jid = msg.key.remoteJid;
     const sub = (args[0] || '').toLowerCase();
     const quoted = getQuotedMessage(msg);
@@ -45,8 +45,9 @@ module.exports = {
       } else {
         await sock.sendMessage(jid, { text: 'Subcommand: info, extract' }, { quoted: msg });
       }
-    } catch (error) {
-      await sock.sendMessage(jid, { text: `Gagal proses PDF: ${error.message}` }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(jid, { text: 'Gagal proses PDF.' });
     }
   }
 };

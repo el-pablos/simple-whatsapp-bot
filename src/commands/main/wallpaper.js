@@ -5,7 +5,7 @@ const search = new Search();
 module.exports = {
   name: 'wallpaper',
   description: 'Search for high-quality wallpapers',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const query = args.join(' ');
     if (!query) return await sock.sendMessage(msg.key.remoteJid, { text: 'Please provide a search query!\nExample: .wallpaper anime' }, { quoted: msg });
     try {
@@ -27,8 +27,9 @@ module.exports = {
       } else {
         await sock.sendMessage(msg.key.remoteJid, { text: 'No wallpapers found.' }, { quoted: msg });
       }
-    } catch (e) {
-      await sock.sendMessage(msg.key.remoteJid, { text: 'Error: ' + (e.message || JSON.stringify(e) || e) }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(msg.key.remoteJid, { text: 'Pencarian gagal. Coba lagi nanti.' });
     }
   }
 }; 

@@ -6,7 +6,7 @@ module.exports = {
   name: 'wikimedia',
   description: 'Search images on Wikimedia Commons',
   usage: '.wikimedia <query>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const chatId = msg.key.remoteJid;
     const query = args.join(' ').trim();
     if (!query) {
@@ -55,13 +55,13 @@ module.exports = {
             image: Buffer.from(image.data),
             caption: item.title
           }, { quoted: msg });
-        } catch (error) {
-          console.error('Wikimedia image download failed:', error.message);
+        } catch {
+          onFailure?.();
         }
       }
-    } catch (error) {
-      console.error('Wikimedia error:', error.message);
-      await sock.sendMessage(chatId, { text: 'Failed to search Wikimedia Commons.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(chatId, { text: 'Failed to search Wikimedia Commons.' });
     }
   }
 };

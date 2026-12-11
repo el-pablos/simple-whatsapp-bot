@@ -4,7 +4,7 @@ module.exports = {
   name: 'setdesc',
   description: 'Set group description (admin only)',
   usage: '.setdesc <new description>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const jid = msg.key.remoteJid;
     if (!isGroup(jid)) {
       return sock.sendMessage(jid, { text: 'This command can only be used in groups.' }, { quoted: msg });
@@ -24,8 +24,9 @@ module.exports = {
     try {
       await sock.groupUpdateDescription(jid, desc);
       await sock.sendMessage(jid, { text: 'Group description updated.' }, { quoted: msg });
-    } catch (error) {
-      await sock.sendMessage(jid, { text: `Failed to update description: ${error.message}` }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(jid, { text: 'Failed to update description.' });
     }
   }
 };

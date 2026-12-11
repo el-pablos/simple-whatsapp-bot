@@ -35,7 +35,7 @@ module.exports = {
   getGoodbye,
   setWelcome,
   setGoodbye,
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const chatId = msg.key.remoteJid;
     try {
       if (!isGroup(chatId)) {
@@ -86,9 +86,9 @@ module.exports = {
       return sock.sendMessage(chatId, {
         text: message || `No ${type} message set.`
       }, { quoted: msg });
-    } catch (error) {
-      console.error('Welcome command error:', error);
-      return sock.sendMessage(msg.key.remoteJid, { text: '❌ Failed to process welcome command.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      return sock.sendMessage(msg.key.remoteJid, { text: '❌ Failed to process welcome command.' });
     }
   }
 };

@@ -4,7 +4,7 @@ module.exports = {
   name: 'lokasi',
   description: 'Cari tempat via OpenStreetMap',
   usage: '.lokasi <nama tempat>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const jid = msg.key.remoteJid;
     const query = args.join(' ').trim();
     if (!query) {
@@ -26,8 +26,9 @@ module.exports = {
         text += `   https://www.google.com/maps?q=${lat},${lon}\n\n`;
       }
       await sock.sendMessage(jid, { text, location: { degreesLatitude: parseFloat(res.data[0].lat), degreesLongitude: parseFloat(res.data[0].lon) } }, { quoted: msg });
-    } catch (error) {
-      await sock.sendMessage(jid, { text: `Gagal cari lokasi: ${error.message}` }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(jid, { text: 'Gagal cari lokasi.' });
     }
   }
 };

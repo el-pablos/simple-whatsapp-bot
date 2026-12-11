@@ -23,6 +23,11 @@ function normalizeJid(jid) {
   }
 }
 
+function privateJid(jid) {
+  const match = typeof jid === 'string' && /^(\d+)(?::\d+)?@(s\.whatsapp\.net|lid)$/.exec(jid);
+  return match ? `${match[1]}@${match[2]}` : null;
+}
+
 function getJidServer(jid) {
   const normalized = normalizeJid(jid);
   const at = normalized.lastIndexOf('@');
@@ -212,6 +217,7 @@ function mentionJid(jid) {
 }
 
 module.exports = {
+  privateJid,
   normalizeJid,
   sameJid,
   getSender,

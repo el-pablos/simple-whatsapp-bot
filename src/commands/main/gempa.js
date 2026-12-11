@@ -5,7 +5,7 @@ module.exports = {
   name: 'gempa',
   description: 'Info gempa terkini dari BMKG',
   usage: '.gempa',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const jid = msg.key.remoteJid;
     try {
       const res = await axios.get(`${BMKG_EARTHQUAKE_API}/autogempa.json`, { timeout: 10000 });
@@ -23,8 +23,9 @@ module.exports = {
         `💡 ${g.Potensi || 'Tidak ada potensi tsunami'}`
       ].join('\n');
       await sock.sendMessage(jid, { text }, { quoted: msg });
-    } catch (error) {
-      await sock.sendMessage(jid, { text: `Gagal ambil data BMKG: ${error.message}` }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      await sock.sendMessage(jid, { text: 'Gagal ambil data BMKG.' });
     }
   }
 };

@@ -70,7 +70,7 @@ module.exports = {
   name: 'points',
   description: 'Cek poin kamu atau leaderboard grup',
   usage: '.points [@user] | .points top',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     try {
       const id = msg.key.remoteJid;
 
@@ -95,9 +95,9 @@ module.exports = {
         text: `Poin @${target.split('@')[0]}: ${point}`,
         mentions: [target]
       }, { quoted: msg });
-    } catch (error) {
-      console.error('Points command error:', error);
-      return sock.sendMessage(msg.key.remoteJid, { text: '❌ Error: Failed to process points command.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      return sock.sendMessage(msg.key.remoteJid, { text: '❌ Error: Failed to process points command.' });
     }
   }
 };

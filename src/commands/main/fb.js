@@ -7,7 +7,7 @@ module.exports = {
   name: 'fb',
   description: 'Download Facebook video (experimental)',
   usage: '.fb <facebook_url>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const chatId = msg.key.remoteJid;
     const url = args[0];
     if (!url) {
@@ -22,6 +22,7 @@ module.exports = {
       const videoUrl = data.videoUrl || data.url || data.hd || data.sd;
 
       if (!videoUrl) {
+        onFailure?.();
         return sock.sendMessage(chatId, {
           text: '❌ Facebook downloader sedang tidak tersedia (API pihak ketiga gagal). Coba lagi nanti.'
         }, { quoted: msg });
@@ -47,11 +48,11 @@ module.exports = {
         fileName: `${String(data.title || 'facebook').slice(0, 60)}.mp4`,
         caption: data.title || ''
       }, { quoted: msg });
-    } catch (error) {
-      console.error('FB download error:', error.message);
+    } catch {
+      onFailure?.();
       await sock.sendMessage(chatId, {
         text: '❌ Facebook downloader sedang tidak tersedia. Platform membatasi akses API pihak ketiga.'
-      }, { quoted: msg });
+      });
     }
   }
 };

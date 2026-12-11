@@ -5,7 +5,7 @@ module.exports = {
   name: 'deltrigger',
   description: 'Delete an auto-reply trigger (group admin only)',
   usage: '.deltrigger <trigger>',
-  async execute(sock, msg, args) {
+  async execute(sock, msg, args, onFailure) {
     const chatId = msg.key.remoteJid;
     try {
       if (!isGroup(chatId)) {
@@ -22,9 +22,9 @@ module.exports = {
       return sock.sendMessage(chatId, {
         text: removed ? `✅ Trigger "${trigger}" deleted.` : `❌ Trigger "${trigger}" not found.`
       }, { quoted: msg });
-    } catch (error) {
-      console.error('Deltrigger command error:', error);
-      return sock.sendMessage(chatId, { text: '❌ Failed to delete trigger.' }, { quoted: msg });
+    } catch {
+      onFailure?.();
+      return sock.sendMessage(chatId, { text: '❌ Failed to delete trigger.' });
     }
   }
 };

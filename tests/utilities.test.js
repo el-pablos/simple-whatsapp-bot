@@ -32,7 +32,8 @@ test('gempa: handles API failure gracefully', async t => {
 test('qrcode: generates image from text', async t => {
   const f = await fixture(t);
   const reply = first(await f.send('.qrcode hello world'));
-  assert.ok(reply.image || reply.text.includes('Gagal'), `expected image or error, got ${JSON.stringify(Object.keys(reply))}`);
+  assert.ok(Buffer.isBuffer(reply.image));
+  assert.equal(reply.image.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
 });
 
 test('qrcode: shows help when no text', async t => {
@@ -45,7 +46,9 @@ test('qrcode: shows help when no text', async t => {
 test('qr: alias resolves to qrcode', async t => {
   const f = await fixture(t);
   const reply = first(await f.send('.qr test123'));
-  assert.ok(reply.image || reply.text.includes('Gagal'));
+  assert.ok(Buffer.isBuffer(reply.image));
+  assert.equal(reply.image.readUInt32BE(16), 480);
+  assert.equal(reply.image.readUInt32BE(20), 480);
 });
 
 // === 3. tarot ===

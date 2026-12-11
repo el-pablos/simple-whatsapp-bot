@@ -558,6 +558,8 @@ Yang dites (semua beneran jalan, bukan tempelan):
 | `.weather` | Cuaca (tanpa API key) |
 | `.berita` / `.anime` | Berita Indonesia / anime |
 | `.sticker` / `.s` / `.toimg` / `.img` / `.tomp3` | Stiker & konversi, media bisa dari caption, reply, atau URL |
+| `.pdf info` / `.pdf extract 2` / `.pdf extract 1-3` | Tulis di caption dokumen atau reply PDF. Ekstraksi menghasilkan PDF baru, bukan teks. |
+| `.pdf merge` | Reply PDF pertama dengan melampirkan PDF kedua. Tulis `.pdf merge` di caption. Urutan hasil: kutipan dulu, lalu lampiran. Maksimal 8 MiB per dokumen (termasuk hasil), 200 halaman total. |
 | `.tarot [single/3/celtic/love/yes-no] [pertanyaan]` | 78 kartu tanpa pengulangan per bacaan. Tanpa mode: 3 kartu. Pertanyaan opsional, maksimal 300 karakter. |
 | `.tiktok` / `.yt` | Unduh video publik; butuh `yt-dlp` di PATH PM2 atau `YTDLP_PATH` di `.env` |
 | `.ytmp3` / `.ytsearch` | Unduh audio atau cari video YouTube |

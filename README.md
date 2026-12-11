@@ -553,6 +553,7 @@ Yang dites (semua beneran jalan, bukan tempelan):
 |---|---|
 | `.poll` / `.vote` / `.pollresult` | Voting grup |
 | `.birthday` | Pengingat ulang tahun |
+| `.zodiak 17 agustus` / `.zodiak 17 8` | Zodiak dan elemen dari tanggal lahir |
 | `.addtrigger` / `.deltrigger` / `.listtriggers` / `.autoresponder` | Kelola auto-reply |
 | `.coin` / `.topgainers` / `.toplosers` / `.portfolio` / `.alert` | Crypto |
 | `.weather` | Cuaca (tanpa API key) |

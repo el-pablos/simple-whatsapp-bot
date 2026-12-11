@@ -558,6 +558,7 @@ Yang dites (semua beneran jalan, bukan tempelan):
 | `.weather` | Cuaca (tanpa API key) |
 | `.berita` / `.anime` | Berita Indonesia / anime |
 | `.sticker` / `.s` / `.toimg` / `.img` / `.tomp3` | Stiker & konversi, media bisa dari caption, reply, atau URL |
+| `.tarot [single/3/celtic/love/yes-no] [pertanyaan]` | 78 kartu tanpa pengulangan per bacaan. Tanpa mode: 3 kartu. Pertanyaan opsional, maksimal 300 karakter. |
 | `.tiktok` / `.yt` | Unduh video publik; butuh `yt-dlp` di PATH PM2 atau `YTDLP_PATH` di `.env` |
 | `.ytmp3` / `.ytsearch` | Unduh audio atau cari video YouTube |
 | `.ig` | Foto/video dari embed publik postingan atau Reel Instagram; maksimal 10 item per command |

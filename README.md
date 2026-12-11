@@ -553,9 +553,13 @@ Yang dites (semua beneran jalan, bukan tempelan):
 |---|---|
 | `.poll` / `.vote` / `.pollresult` | Voting grup |
 | `.birthday` | Pengingat ulang tahun |
+| `.libur` | Lima libur nasional terdekat menurut SKB 2025–2027, termasuk hari ini di WIB. Tidak termasuk cuti bersama. |
+| `.ultah 17 agustus [tahun]` / `.ultah 17-08-2000` | Hitung mundur ulang tahun (WIB), zodiak, dan usia jika ada tahun. Tidak menyimpan pengingat. Untuk 29 Februari, hitung ke 29 Februari berikutnya. |
+| `.zodiak 17 agustus` / `.zodiak 17 8` | Zodiak dan elemen dari tanggal lahir |
 | `.addtrigger` / `.deltrigger` / `.listtriggers` / `.autoresponder` | Kelola auto-reply |
 | `.coin` / `.topgainers` / `.toplosers` / `.portfolio` / `.alert` | Crypto |
 | `.weather` | Cuaca (tanpa API key) |
+| `.gempa` | Gempa terbaru dari BMKG. Jika kolom potensi kosong, status tsunami tidak disimpulkan. |
 | `.berita` / `.anime` | Berita Indonesia / anime |
 | `.sticker` / `.s` / `.toimg` / `.img` / `.tomp3` | Stiker & konversi, media bisa dari caption, reply, atau URL |
 | `.tiktok` / `.yt` | Unduh video publik; butuh `yt-dlp` di PATH PM2 atau `YTDLP_PATH` di `.env` |

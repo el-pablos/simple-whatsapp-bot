@@ -178,6 +178,12 @@ Moonveil World adalah dunia RPG persisten di dalam bot. Pemain bisa daftar, teba
 ### 🤖 Auto-Reply Trigger
 `.addtrigger Halo|Halo juga! Ada yang bisa dibantu?` — bisa juga pakai media: reply ke sticker/gambar/video, atau lampirin langsung sambil nulis caption `.addtrigger trigger`, jadi bisa bikin auto-reply sticker. Semua tersimpan per grup, bisa dihapus lewat `.deltrigger`.
 
+### Catatan dan todo pribadi
+
+`.catatan tambah <isi>` menyimpan catatan. `.catatan todo <isi>` atau `.todo <isi>` membuat tugas. `.catatan list`, `.notes`, atau `.todo` menampilkan daftar milik pengirim. `.catatan selesai <id>` membalik status **todo**; `.catatan hapus <id>` menghapus satu item. ID harus bilangan bulat positif, bukan potongan teks.
+
+Perintah boleh dipanggil dari grup, tapi daftar dan konfirmasi hanya dikirim ke DM pengirim, tanpa kutipan. Kalau DM gagal, bot tidak mengirim isi catatan ke grup. **Ketik isi sensitif di DM sejak awal:** pesan yang sudah diketik di grup tetap terlihat oleh anggotanya. Catatan lama tetap memakai `notes.json`; akun LID dan nomor telepon tidak digabung berdasarkan kemiripan angka.
+
 ### 📥 Downloader & Tools
 TikTok (tanpa watermark), YouTube MP3/video, Instagram, pencarian YouTube, sticker maker (caption `.sticker` atau `.s`, reply, atau URL), konversi sticker ke gambar, video ke MP3, harga crypto + TP/SL otomatis, top gainer/loser 24 jam, cuaca tanpa API key, berita Indonesia, berita anime, gambar random, dan polling/voting.
 

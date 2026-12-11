@@ -1,73 +1,72 @@
-const database = require('../../lib/database');
 const config = require('../../../config');
-const { getSender } = require('../../lib/permissions');
+const { privateJid, isGroup } = require('../../lib/permissions');
+const { getMessageText } = require('../../lib/message');
+const { atomic, transactionId, unchanged } = require('../../lib/rpg-transaction');
 
-async function loadNotes() {
-  return await database.load('notes', {});
-}
-async function saveNotes(data) {
-  database.save('notes', data);
-}
+const usage = '.catatan tambah <isi> | .todo <isi> | .catatan list | .catatan hapus <id> | .catatan selesai <id>';
+const actions = new Map(Object.entries({ tambah: 'note', add: 'note', todo: 'todo', list: 'list',
+  selesai: 'done', done: 'done', hapus: 'delete', del: 'delete' }));
 
 module.exports = {
   name: 'catatan',
-  description: 'Catatan dan todo list per user',
-  usage: '.catatan tambah <isi> | .catatan todo <isi> | .catatan list | .catatan hapus <id> | .catatan selesai <id>',
+  description: 'Catatan dan todo pribadi; hasil selalu lewat DM. Kirim isi sensitif di DM juga.',
+  usage,
   aliases: ['todo', 'notes'],
   async execute(sock, msg, args) {
-    const jid = msg.key.remoteJid;
-    const sender = getSender(msg);
-    const sub = (args[0] || '').toLowerCase();
-    const content = args.slice(1).join(' ').trim();
+    const key = msg.key;
+    const sender = isGroup(key.remoteJid)
+      ? privateJid(key.participant || key.participantAlt)
+      : privateJid(key.remoteJid);
+    if (!sender) return;
+    const reply = text => sock.sendMessage(sender, { text });
+    const alias = getMessageText(msg.message).slice(config.commandPrefix.length).trim().split(/\s+/, 1)[0].toLowerCase();
+    const sub = args[0]?.toLowerCase();
+    let action = sub ? actions.get(sub) : 'list';
+    let rest = args.slice(1);
+    if (alias === 'todo') {
+      if (!action) { action = 'todo'; rest = args; }
+      else if (action === 'note') action = 'todo';
+    }
+    if (!action || (action === 'list' && rest.length)) return reply(usage);
 
-    if (!sub || sub === 'list') {
-      const data = await loadNotes();
-      const userNotes = Object.entries(data[sender]?.notes || {});
-      if (!userNotes.length) return sock.sendMessage(jid, { text: 'Belum ada catatan 📝' }, { quoted: msg });
-      let text = '📝 *Catatan & Todo:*\n\n';
-      for (const [id, n] of userNotes) {
-        const icon = n.type === 'todo' ? (n.done ? '✅' : '⬜') : '📌';
-        text += `${icon} [#${id}] ${n.title.substring(0, 60)}${n.title.length > 60 ? '...' : ''}\n`;
+    const adding = action === 'note' || action === 'todo';
+    const content = rest.join(' ').trim();
+    if (adding && (!content || content.length > config.validation.maxMessageLength)) {
+      return reply(`Isi catatan harus 1–${config.validation.maxMessageLength} karakter.`);
+    }
+    if (!adding && action !== 'list' && (rest.length !== 1 || !/^[1-9]\d*$/.test(content) || !Number.isSafeInteger(Number(content)))) {
+      return reply('Gunakan satu ID bilangan bulat positif.');
+    }
+
+    const receipt = action === 'list' ? null : transactionId(msg, `catatan:${sender}`);
+    const result = await atomic('notes', [sender], receipt, data => {
+      const user = data[sender] ?? { notes: {}, nextId: 1 };
+      if (!user.notes || typeof user.notes !== 'object' || Array.isArray(user.notes)) throw new Error('Invalid notes store');
+      if (action === 'list') {
+        const lines = Object.entries(user.notes).map(([id, n]) => {
+          const icon = n.type === 'todo' ? (n.done ? '✅' : '⬜') : '📌';
+          return `${icon} [#${id}] ${n.title.slice(0, 60)}${n.title.length > 60 ? '...' : ''}`;
+        });
+        return unchanged(lines.length ? '📝 *Catatan & Todo:*\n\n' + lines.join('\n') : 'Belum ada catatan 📝');
       }
-      return sock.sendMessage(jid, { text }, { quoted: msg });
-    }
-
-    const data = await loadNotes();
-    if (!data[sender]) data[sender] = { notes: {}, nextId: 1 };
-
-    if (sub === 'tambah' || sub === 'add') {
-      if (!content) return sock.sendMessage(jid, { text: 'Isi catatan apa? .catatan tambah <isi>' }, { quoted: msg });
-      const id = data[sender].nextId++;
-      data[sender].notes[id] = { type: 'note', title: content, done: false, createdAt: Date.now() };
-      await saveNotes(data);
-      return sock.sendMessage(jid, { text: `Catatan #${id} disimpan ✅` }, { quoted: msg });
-    }
-
-    if (sub === 'todo') {
-      if (!content) return sock.sendMessage(jid, { text: 'Todo apa? .catatan todo <isi>' }, { quoted: msg });
-      const id = data[sender].nextId++;
-      data[sender].notes[id] = { type: 'todo', title: content, done: false, createdAt: Date.now() };
-      await saveNotes(data);
-      return sock.sendMessage(jid, { text: `Todo #${id} ditambah ✅` }, { quoted: msg });
-    }
-
-    if (sub === 'selesai' || sub === 'done') {
-      const id = parseInt(args[1]);
-      if (!data[sender].notes[id]) return sock.sendMessage(jid, { text: `#${id} ga ketemu` }, { quoted: msg });
-      data[sender].notes[id].done = !data[sender].notes[id].done;
-      await saveNotes(data);
-      const status = data[sender].notes[id].done ? '✅ selesai' : '⬜ aktif';
-      return sock.sendMessage(jid, { text: `#${id} → ${status}` }, { quoted: msg });
-    }
-
-    if (sub === 'hapus' || sub === 'del') {
-      const id = parseInt(args[1]);
-      if (!data[sender].notes[id]) return sock.sendMessage(jid, { text: `#${id} ga ketemu` }, { quoted: msg });
-      delete data[sender].notes[id];
-      await saveNotes(data);
-      return sock.sendMessage(jid, { text: `#${id} dihapus ✅` }, { quoted: msg });
-    }
-
-    await sock.sendMessage(jid, { text: 'Subcommand: tambah, todo, list, selesai, hapus' }, { quoted: msg });
+      if (adding) {
+        const id = user.nextId;
+        if (!Number.isSafeInteger(id + 1) || id < 1 || Object.hasOwn(user.notes, id)) throw new Error('Invalid note ID');
+        user.notes[id] = { type: action, title: content, done: false, createdAt: Date.now() };
+        user.nextId++;
+        data[sender] = user;
+        return action === 'todo' ? `Todo #${id} ditambah ✅` : `Catatan #${id} disimpan ✅`;
+      }
+      const note = user.notes[content];
+      if (!note) return unchanged(`#${content} ga ketemu`);
+      if (action === 'delete') {
+        delete user.notes[content];
+        return `#${content} dihapus ✅`;
+      }
+      if (note.type !== 'todo') return unchanged('Hanya todo yang bisa ditandai selesai.');
+      note.done = !note.done;
+      return `#${content} → ${note.done ? '✅ selesai' : '⬜ aktif'}`;
+    });
+    return reply(result);
   }
 };

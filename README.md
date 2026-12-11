@@ -553,6 +553,7 @@ Yang dites (semua beneran jalan, bukan tempelan):
 |---|---|
 | `.poll` / `.vote` / `.pollresult` | Voting grup |
 | `.birthday` | Pengingat ulang tahun |
+| `.ultah 17 agustus [tahun]` / `.ultah 17-08-2000` | Hitung mundur ulang tahun (WIB), zodiak, dan usia jika ada tahun. Tidak menyimpan pengingat. Untuk 29 Februari, hitung ke 29 Februari berikutnya. |
 | `.zodiak 17 agustus` / `.zodiak 17 8` | Zodiak dan elemen dari tanggal lahir |
 | `.addtrigger` / `.deltrigger` / `.listtriggers` / `.autoresponder` | Kelola auto-reply |
 | `.coin` / `.topgainers` / `.toplosers` / `.portfolio` / `.alert` | Crypto |

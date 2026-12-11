@@ -559,6 +559,7 @@ Yang dites (semua beneran jalan, bukan tempelan):
 | `.addtrigger` / `.deltrigger` / `.listtriggers` / `.autoresponder` | Kelola auto-reply |
 | `.coin` / `.topgainers` / `.toplosers` / `.portfolio` / `.alert` | Crypto |
 | `.weather` | Cuaca (tanpa API key) |
+| `.gempa` | Gempa terbaru dari BMKG. Jika kolom potensi kosong, status tsunami tidak disimpulkan. |
 | `.berita` / `.anime` | Berita Indonesia / anime |
 | `.sticker` / `.s` / `.toimg` / `.img` / `.tomp3` | Stiker & konversi, media bisa dari caption, reply, atau URL |
 | `.tiktok` / `.yt` | Unduh video publik; butuh `yt-dlp` di PATH PM2 atau `YTDLP_PATH` di `.env` |

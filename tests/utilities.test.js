@@ -67,11 +67,12 @@ test('tarot: echoes question when provided', async t => {
   assert.match(reply.text, /apakah aku sukses/i);
 });
 
-test('tarot: 3 card names from Major Arcana', async t => {
+test('tarot: bacaan default menampilkan tiga kartu berbeda dengan makna', async t => {
   const f = await fixture(t);
   const reply = first(await f.send('.tarot'));
-  const cardMatches = reply.text.match(/[🃎🎩🌙👑🏛️⛪💕⚔️🦁🏮🎡⚖️🙃💀😇😈🗼⭐🌕☀️📯🌍]/g) || [];
-  assert.ok(cardMatches.length >= 3, `expected 3+ card emojis, got ${cardMatches.length}`);
+  const rows = [...reply.text.matchAll(/^\S+ \*([^*]+)\*(?: \(Terbalik\))? — (Masa Lalu|Sekarang|Masa Depan)\n([^\n]+)/gmu)];
+  assert.deepEqual(rows.map(row => row[2]), ['Masa Lalu', 'Sekarang', 'Masa Depan']);
+  assert.equal(new Set(rows.map(row => row[1])).size, 3);
 });
 
 // === 4. hitung ===

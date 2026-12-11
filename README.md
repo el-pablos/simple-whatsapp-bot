@@ -362,6 +362,8 @@ Diagram merangkum entitas utama, bukan schema SQL. Daftar file lengkap ada di `c
 
 ### Siklus Hidup Koneksi
 
+Kalau WhatsApp belum bisa mendekripsi pesan grup, Baileys meminta kirim ulang lewat protokolnya. Bot tidak menghapus file sesi dari log error. Log tetap mencatat kegagalan akhir tanpa membuang data kunci sesi ke output. Kalau gagal berulang di satu grup, cek koneksi perangkat tertaut dan coba pesan baru sebelum mereset sesi.
+
 ```mermaid
 flowchart LR
     OPEN["koneksi terbuka"] --> JALAN["bot normal"]

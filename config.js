@@ -22,6 +22,7 @@ module.exports = {
   commandPrefix: process.env.COMMAND_PREFIX || '.',
   sessionName: process.env.SESSION_NAME || 'session',
   sewaAutoLeave: !tenant && process.env.SEWA_AUTO_LEAVE === 'true',
+  sewaInvoiceAdmins: tenant ? [] : envList('SEWA_INVOICE_ADMINS'),
   timezone: process.env.TIMEZONE || 'Asia/Jakarta',
   rental: {
     sewa: process.env.SEWA_CHECKOUT === 'true',

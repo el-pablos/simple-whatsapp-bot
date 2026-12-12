@@ -1,12 +1,17 @@
 // Sistem sewa bot Moonveil.
 // Buyer bayar ke owner, owner kasih akses pake nomor bot (bukan nomor buyer).
-// Tiap grup yang nyewa punya masa aktif; kalau habis, bot auto-leave.
+// Grup expired hanya ditinggalkan bila operator opt-in.
 
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { createHash, randomBytes } = require('node:crypto');
 const database = require('./database');
+const { privateJid } = require('./permissions');
 const { read, publish } = require('./rpg-transaction');
 const { withLock } = require('./rental-lock');
 const file = () => database.getFilePath('sewa');
 const groupId = /^\d+(?:-\d+)?@g\.us$/;
+const invoiceHistory = () => path.join(database.basePath, '.rental', 'sewa-invoice-history.json');
 
 const MS_PER_DAY = 86400000;
 
@@ -38,10 +43,63 @@ function extend(data, chatId, days, now) {
 }
 function add(chatId, days) { return change(data => extend(data, chatId, days, Date.now())); }
 
+function queueInvoice(entry, key, groupJid, kind, days, activatedAt) {
+  (entry.activationInvoices ||= {})[key] = {
+    ref: `MV-ACT-${randomBytes(16).toString('hex').toUpperCase()}`, groupJid, kind, days, activatedAt,
+    expiresAt: entry.expired, recipients: null
+  };
+}
+
+function addManual(chatId, days, key) {
+  const history = invoiceHistory();
+  const source = key?.remoteJid;
+  const messageId = key?.id;
+  if (typeof source !== 'string' || !(privateJid(source) || groupId.test(source)) || key.fromMe ||
+      typeof messageId !== 'string' || !messageId.length || messageId.length > 128 || /[^!-~]/.test(messageId)) {
+    throw new Error('ID pesan aktivasi tidak valid.');
+  }
+  // WA replay can arrive under another PN/LID alias; don't key by target or package.
+  const id = createHash('sha256').update(`sewaadd\0${messageId}`).digest('hex');
+  return change(async data => {
+    if (Object.values(data).some(row => row?.activationInvoices?.[id]) || Object.hasOwn(await read(history), id)) return null;
+    const now = Date.now();
+    const entry = extend(data, chatId, days, now);
+    queueInvoice(entry, id, chatId, 'manual', days, now);
+    return { id };
+  });
+}
+
+function claimInvoice(chatId, id, recipients) {
+  return change(data => {
+    const record = data[chatId]?.activationInvoices?.[id];
+    if (!record || record.recipients !== null || record.expiresAt <= Date.now()) return null;
+    record.recipients = recipients;
+    return record;
+  });
+}
+
+function noteInvoiceRelay(chatId, id, jid, messageId) {
+  return change(data => {
+    const record = data[chatId]?.activationInvoices?.[id]?.recipients?.[jid];
+    if (record?.status === 'uncertain' && record.messageId === messageId) record.status = 'relayed';
+  });
+}
+
+// shortcut: keep replay receipts indefinitely in JSON; move to indexed storage if volume grows.
+async function archiveInvoices(entry, history) {
+  const invoices = entry?.activationInvoices;
+  if (!invoices || !Object.keys(invoices).length) return;
+  const dir = path.dirname(history);
+  await fs.mkdir(dir, { recursive: true, mode: 0o700 });
+  const stat = await fs.lstat(dir);
+  if (!stat.isDirectory() || stat.uid !== process.getuid() || (stat.mode & 0o077)) throw new Error('Folder invoice tidak privat.');
+  await publish(history, { ...await read(history), ...invoices });
+}
+
 function activationReceipt(chatId, orderId) {
   return get(chatId).then(entry => entry?.orderReceipts?.[orderId] || null);
 }
-function activateOrder(chatId, { orderId, days, now, eligible }) {
+function activateOrder(chatId, { orderId, days, now, eligible, invoice = false }) {
   if (!groupId.test(chatId) || !/^MV-SW-[A-F0-9]{12}$/.test(orderId)) throw new Error('Order sewa tidak valid.');
   return change(async data => {
     const previous = data[chatId]?.orderReceipts?.[orderId];
@@ -51,20 +109,25 @@ function activateOrder(chatId, { orderId, days, now, eligible }) {
     if (eligible && !await eligible()) return null;
     const activatedAt = now ?? Date.now();
     const entry = extend(data, chatId, days, activatedAt);
+    if (invoice) queueInvoice(entry, orderId, chatId, 'checkout', days, activatedAt);
     return (entry.orderReceipts ||= {})[orderId] = { activatedAt, expiresAt: entry.expired };
   });
 }
 function remove(chatId) {
-  return change(data => {
+  const history = invoiceHistory();
+  return change(async data => {
     if (data[chatId]?.orderReceipts) throw new Error('Gunakan cleanup durable untuk order sewa.');
+    await archiveInvoices(data[chatId], history);
     delete data[chatId];
   });
 }
 function cleanupExpired(chatId, reconcileAndLeave) {
+  const history = invoiceHistory();
   return change(async data => {
     const entry = data[chatId];
     if (!entry || !Number.isSafeInteger(entry.expired) || entry.expired > Date.now()) return false;
     if (!await reconcileAndLeave(entry)) return false;
+    await archiveInvoices(entry, history);
     delete data[chatId];
     return true;
   });
@@ -115,4 +178,5 @@ function findPackage(id) {
   return PACKAGES.find(pkg => pkg.id === String(id || '').trim());
 }
 
-module.exports = { PACKAGES, MS_PER_DAY, load, add, remove, activateOrder, activationReceipt, cleanupExpired, get, list, isActive, daysLeft, expired, expiringSoon, formatPrice, findPackage };
+module.exports = { PACKAGES, MS_PER_DAY, load, add, remove, activateOrder, activationReceipt, cleanupExpired, get, list, isActive, daysLeft, expired, expiringSoon, formatPrice, findPackage,
+  addManual, claimInvoice, noteInvoiceRelay };

@@ -4,6 +4,7 @@ const { relay } = require('./rental-review');
 const { renderSlip } = require('./rental-copy');
 const { sameBuyer, ORDER_ID } = require('./rental-orders');
 const { privateJid, getBotJids } = require('./permissions');
+const { notifyInvoice } = require('./sewa-invoice');
 
 const canActivate = o => o?.payment === 'verified' && o.fulfillment === 'needs_retry' && o.activatedAt === undefined;
 async function sendSlip(sock, order) {
@@ -16,7 +17,7 @@ async function fulfillSewa(sock, input, { recovery = false } = {}) {
   if (o?.kind !== 'sewa' || o.payment !== 'verified') return o;
   if (canActivate(o)) {
     const receipt = await sewa.activationReceipt(o.groupJid, o.id) || (!recovery && await sewa.activateOrder(o.groupJid, {
-      orderId: o.id, days: o.days,
+      orderId: o.id, days: o.days, invoice: true,
       eligible: async () => canActivate(await db.getOrder(o.id)) && Boolean(await groupInfo(sock, o.groupJid, o.buyerIds))
     }));
     if (receipt && (receipt.expiresAt <= Date.now() || await groupInfo(sock, o.groupJid, o.buyerIds))) {
@@ -25,7 +26,11 @@ async function fulfillSewa(sock, input, { recovery = false } = {}) {
   }
   if (o?.fulfillment === 'active') {
     if (o.expiresAt <= Date.now()) return db.markActive({ id: o.id, activationKey: o.id, activatedAt: o.activatedAt, expiresAt: o.expiresAt });
-    if (o.slip?.status === 'queued' && await groupInfo(sock, o.groupJid, o.buyerIds)) await sendSlip(sock, o);
+    try {
+      if (o.slip?.status === 'queued' && await groupInfo(sock, o.groupJid, o.buyerIds)) await sendSlip(sock, o);
+    } finally {
+      await notifyInvoice(sock, o.groupJid, o.id).catch(() => {});
+    }
   }
   return o;
 }

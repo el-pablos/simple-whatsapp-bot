@@ -6,9 +6,15 @@ const { promisify } = require('node:util');
 const { execFile } = require('node:child_process');
 const { setup } = require('./support/rental-fixture');
 const sewa = require('../src/lib/sewa');
+const config = require('../config');
 const { hash } = require('../src/lib/rental-orders');
 const day = 86400000;
 const run = promisify(execFile);
+function allowLeave(t) {
+  const before = config.sewaAutoLeave;
+  config.sewaAutoLeave = true;
+  t.after(() => { config.sewaAutoLeave = before; });
+}
 const orderInput = (f, actor = f.member, group = f.group) => ({
   kind: 'sewa', buyerJid: actor, buyerIds: [actor], groupJid: group, packageId: '7', accountId: hash('test-account')
 });
@@ -72,6 +78,7 @@ test('fresh process committed entitlement before markActive; reconnect recovers 
 
 test('expired recovery never re-adds days even if cleanup removes group row', async t => {
   const f = await setup(t);
+  allowLeave(t);
   const o = await verified(f), start = Date.now() - 8 * day;
   await child(f, 'activateOrder', f.group, { orderId: o.id, days: o.days, now: start });
   await f.event('connection.update', { connection: 'open' });
@@ -86,6 +93,9 @@ test('expired recovery never re-adds days even if cleanup removes group row', as
 
 test('ambiguous groupLeave preserves record; later fresh membership proves leave or allows retry', async t => {
   const f = await setup(t);
+  allowLeave(t);
+  config.rental.sewa = false;
+  config.rental.jadibot = false;
   const previous = { expired: Date.now() - day, addedAt: Date.now() - 8 * day };
   await f.seed('sewa', { [f.group]: previous });
   const groupMetadata = f.sock.groupMetadata;
@@ -106,6 +116,7 @@ test('ambiguous groupLeave preserves record; later fresh membership proves leave
 
 test('cleanup retains the expired row when fresh metadata cannot relate LIDs to the main PN', async t => {
   const f = await setup(t);
+  allowLeave(t);
   const prior = { expired: Date.now() - day, addedAt: Date.now() - 8 * day };
   await f.seed('sewa', { [f.group]: prior });
   let proven = false;
@@ -116,6 +127,33 @@ test('cleanup retains the expired row when fresh metadata cannot relate LIDs to 
   proven = true;
   await f.event('connection.update', { connection: 'open' });
   assert.equal((await f.read('sewa'))[f.group], undefined);
+});
+
+test('fresh boot with checkout OFF preserves expired membership without explicit leave permission and recovers paid Sewa', async t => {
+  const f = await setup(t, { open: false });
+  const paid = await verified(f), start = Date.now();
+  const expiredGroup = '120363000000000049@g.us';
+  await child(f, 'activateOrder', f.group, { orderId: paid.id, days: paid.days, now: start });
+  const before = await f.read('sewa');
+  const expired = { expired: start - day, addedAt: start - 8 * day };
+  await f.seed('sewa', { ...before, [expiredGroup]: expired });
+  config.rental.sewa = false;
+  config.rental.jadibot = false;
+  await f.event('connection.update', { connection: 'open' });
+  assert.deepEqual(f.calls.filter(c => c[0] === 'groupLeave'), []);
+  assert.deepEqual((await f.read('sewa'))[expiredGroup], expired);
+  assert.equal((await f.read('sewa'))[f.group].expired, start + paid.days * day);
+  const o = await f.store.getOrder(paid.id);
+  assert.equal(o.payment, 'verified');
+  assert.equal(o.fulfillment, 'active');
+  assert.equal(o.expiresAt, start + paid.days * day);
+  assert.equal(o.slip.status, 'relayed');
+  assert.equal(o.slip.deliveredAt, undefined);
+  const slips = f.sent.filter(m => m.text?.includes('𝗣𝗔𝗬𝗠𝗘𝗡𝗧  𝗦𝗟𝗜𝗣'));
+  assert.equal(slips.length, 1);
+  assert.equal(slips[0].jid, f.member);
+  await f.send('.sewa');
+  assert.match(f.sent.at(-1).text, /Cara sewa/);
 });
 
 test('cleanup re-reads expiry after another process renews the same group', async t => {

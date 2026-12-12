@@ -593,8 +593,9 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
 
       // Cek sewa expired saat startup, leave grup yang udah lewat masa aktif.
       try {
-        const expired = await sewa.expired();
-        for (const item of expired) await leaveExpired(sock, item.jid).catch(() => console.warn('Sewa: cleanup ditahan; cek ulang saat reconnect.'));
+        if (config.sewaAutoLeave === true) {
+          for (const item of await sewa.expired()) await leaveExpired(sock, item.jid).catch(() => console.warn('Sewa: cleanup ditahan; cek ulang saat reconnect.'));
+        }
         const soon = await sewa.expiringSoon();
         for (const item of soon) {
           const days = sewa.daysLeft(item);

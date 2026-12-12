@@ -8,7 +8,7 @@ const config = require('../../config');
  */
 class Database {
   constructor() {
-    this.basePath = path.join(__dirname, '../..');
+    this.basePath = config.tenant ? '/state/data' : path.join(__dirname, '../..');
     
     // Database file paths from config
     this.files = { ...config.databaseFiles };

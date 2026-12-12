@@ -36,7 +36,7 @@ module.exports = {
       );
       if (!buffer || buffer.length === 0) throw new Error('Empty sticker');
 
-      const tempDir = path.join(__dirname, '../temp');
+      const tempDir = require('../../../config').tenant ? '/state/tmp' : path.join(__dirname, '../temp');
       await fs.promises.mkdir(tempDir, { recursive: true });
       const unique = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
       tempInput = path.join(tempDir, `${unique}.webp`);

@@ -21,7 +21,7 @@ const MAX_PROOF = 5 * 1024 * 1024;
 const hash = value => createHash('sha256').update(value).digest('hex');
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 const openAt = (o, now) => o.payment === 'review' ||
-  (o.payment === 'verified' && !['active', 'expired', 'revoked'].includes(o.fulfillment)) ||
+  (o.payment === 'verified' && !['active', 'expired', 'revoked'].includes(o.fulfillment) && (!o.expiresAt || o.expiresAt > now)) ||
   (o.payment === 'waiting_proof' && (o.proof || o.draftExpiresAt > now));
 const sameBuyer = (o, ids) => o.buyerIds.some(id => ids.includes(id));
 const authorized = (state, id, buyerJid) => {
@@ -163,6 +163,32 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
       return { order: o, changed: true };
     });
   }
+  function setTenantPhase(id, phase, reason, now = Date.now()) {
+    if (!['needs_retry', 'expired', 'revoked'].includes(phase)) fail('INVALID_PHASE');
+    return change(state => {
+      const o = ORDER_ID.test(id) && state.orders[id];
+      if (o?.kind !== 'jadibot' || o.payment !== 'verified') return null;
+      if (['revoked', 'expired'].includes(o.fulfillment)) return o;
+      const due = o.expiresAt && o.expiresAt <= now;
+      if (phase === 'expired' && !due) return o;
+      o.fulfillment = phase === 'revoked' ? 'revoked' : due ? 'expired' : phase;
+      o.serviceReason = reason;
+      return o;
+    });
+  }
+  function bindBuyerPhone(id, buyerIds, phoneJid, now = Date.now()) {
+    if (!/^[1-9][0-9]{7,14}@s\.whatsapp\.net$/.test(phoneJid) || !buyerIds.includes(phoneJid)) fail('IDENTITY_REQUIRED');
+    return change(state => {
+      const o = ORDER_ID.test(id) && state.orders[id];
+      if (o?.kind !== 'jadibot' || o.payment !== 'verified' || !sameBuyer(o, buyerIds)) fail('ORDER_NOT_FOUND');
+      const known = o.buyerIds.find(jid => jid.endsWith('@s.whatsapp.net'));
+      if (known && known !== phoneJid) fail('IDENTITY_REQUIRED');
+      if (Object.values(state.orders).some(row => row.id !== id && row.kind === 'jadibot' && sameBuyer(row, buyerIds) &&
+          (openAt(row, now) || (row.fulfillment === 'active' && row.expiresAt > now)))) fail('IDENTITY_CONFLICT');
+      if (!known) o.buyerIds.push(phoneJid);
+      return o;
+    });
+  }
   function markActive({ id, activationKey, activatedAt, expiresAt, now = Date.now() }) {
     return change(state => {
       const o = ORDER_ID.test(id) && state.orders[id];
@@ -170,11 +196,15 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
       if (o.fulfillment === 'revoked') fail('REVOKED');
       if (!Number.isSafeInteger(activatedAt) || !Number.isSafeInteger(expiresAt) || expiresAt <= activatedAt) fail('INVALID_TERM');
       if (o.activatedAt !== undefined) {
-        if (o.expiresAt <= now && o.fulfillment !== 'expired') o.fulfillment = 'expired';
+        if (o.expiresAt <= now) o.fulfillment = 'expired';
+        else if (o.kind === 'jadibot' && o.fulfillment !== 'expired') {
+          o.fulfillment = 'active';
+          delete o.serviceReason;
+        }
         return o;
       }
       Object.assign(o, { activatedAt, expiresAt, fulfillment: expiresAt > now ? 'active' : 'expired' });
-      if (o.fulfillment === 'active') o.slip = { status: 'queued' };
+      if (o.fulfillment === 'active') { delete o.serviceReason; o.slip = { status: 'queued' }; }
       return o;
     });
   }
@@ -233,7 +263,7 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
     });
   }
   return { list, getOrder, findOpen, createOrder, recordProof, readProof, collectProofs, confirmOrder,
-    reviewOrder, markActive, setPrompt, setConfirm, claimSend, finishSend, recoverSends, noteDelivery };
+    reviewOrder, markActive, setTenantPhase, bindBuyerPhone, setPrompt, setConfirm, claimSend, finishSend, recoverSends, noteDelivery };
 }
 
 module.exports = { createOrders, PACKAGES, ORDER_ID, GROUP_ID, MAX_PROOF, IMAGE_TYPES, privateDir, hash, fail, sameBuyer };

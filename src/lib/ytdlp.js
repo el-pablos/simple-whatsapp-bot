@@ -44,7 +44,7 @@ async function downloadVideo(url, { maxSize = config.fileProcessing.maxFileSize,
     throw error;
   }
 
-  const root = path.join(__dirname, '../..', 'temp');
+  const root = require('../../config').tenant ? '/state/tmp' : path.join(__dirname, '../..', 'temp');
   await fs.promises.mkdir(root, { recursive: true });
   const tempDir = await fs.promises.mkdtemp(path.join(root, 'ytdlp-'));
   const outputPath = path.join(tempDir, 'video.mp4');

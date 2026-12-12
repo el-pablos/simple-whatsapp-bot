@@ -9,7 +9,8 @@ const { createOrders } = require('../src/lib/rental-orders');
 
 const account = { id: 'gopay', label: 'GoPay', number: '12025550114', holder: 'Nama Fixture' };
 async function setup(t) {
-  const f = await fixture(t);
+  const launchTenant = Object.assign(() => assert.fail('Checkout selection must not start a worker'), { check: async () => {} });
+  const f = await fixture(t, { launchTenant });
   f.sock.relayMessage = async (jid, message, { messageId }) => {
     f.sent.push({ jid, message: proto.Message.decode(proto.Message.encode(message).finish()), messageId });
   };

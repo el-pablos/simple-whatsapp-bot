@@ -98,6 +98,9 @@ async function paymentDetails(sock, who, o) {
 }
 async function orderStatus(sock, who, o) {
   if (o.payment === 'waiting_proof' && !o.proof && o.draftExpiresAt > Date.now() && enabled(sock, o.kind)) {
+    if (o.kind === 'jadibot' && !await require('./rental-jadibot').canSell(sock)) {
+      return text(sock, who.jid, `Order ${o.id}: worker belum tersedia. Jangan transfer dulu.`);
+    }
     if (o.kind === 'sewa' && !await groupInfo(sock, o.groupJid, who.buyerIds)) {
       return text(sock, who.jid, `Order ${o.id}: akses grup belum bisa diverifikasi. Jangan transfer dulu.`);
     }
@@ -108,7 +111,16 @@ async function orderStatus(sock, who, o) {
 }
 async function startCheckout(sock, msg, { kind, groupJid } = {}) {
   const who = actor(msg.key);
-  if (!who || !enabled(sock, kind)) return false;
+  if (!who) return false;
+  if (!who.group && kind === 'jadibot') {
+    const active = (await store(sock).list()).find(o => o.kind === kind && o.fulfillment === 'active' && o.expiresAt > Date.now() && sameBuyer(o, who.buyerIds));
+    if (active) {
+      const label = require('./rental-jadibot').online(sock, active.id) ? 'JadiBot aktif' : 'Masa langganan berjalan, sesi belum siap';
+      await text(sock, who.jid, `${label}. Sisa ${Math.ceil((active.expiresAt - Date.now()) / sewa.MS_PER_DAY)} hari · sampai ${wib.format(active.expiresAt)} WIB.`);
+      return true;
+    }
+  }
+  if (!enabled(sock, kind)) return false;
   if (who.group) {
     const destination = who.phoneJid || who.jid;
     await text(sock, msg.key.remoteJid, `${banner(kind, PACKAGES[kind])}\nLanjut di DM Moonveil. Jangan kirim bukti bayar ke grup.`);
@@ -132,12 +144,12 @@ async function startCheckout(sock, msg, { kind, groupJid } = {}) {
     if (sewa.isActive(o)) { await text(sock, who.jid, `Sewa grup aktif, sisa ${sewa.daysLeft(o)} hari · sampai ${wib.format(o.expired)} WIB.`); return true; }
   }
   const orders = store(sock);
-  if (kind === 'jadibot') {
-    const active = (await orders.list()).find(o => o.kind === kind && o.fulfillment === 'active' && o.expiresAt > Date.now() && sameBuyer(o, who.buyerIds));
-    if (active) { await text(sock, who.jid, `JadiBot aktif, sisa ${Math.ceil((active.expiresAt - Date.now()) / sewa.MS_PER_DAY)} hari · sampai ${wib.format(active.expiresAt)} WIB.`); return true; }
-  }
   const pending = await orders.findOpen(who.buyerIds);
   if (pending) { await orderStatus(sock, who, pending); return true; }
+  if (kind === 'jadibot' && !await require('./rental-jadibot').canSell(sock)) {
+    await text(sock, who.jid, 'Checkout JadiBot belum dibuka. Worker belum siap.');
+    return true;
+  }
   const groupName = group && clean(group.subject, 'Grup tujuan');
   await showMenu(sock, who, { kind, groupJid, groupName, stage: 'package', buyerIds: who.buyerIds, buyerName: clean(msg.pushName) },
     `${banner(kind, PACKAGES[kind])}${group ? `\nGrup tujuan: ${groupName} (${groupJid})` : ''}`,
@@ -163,6 +175,10 @@ async function handleRentalInput(sock, msg) {
     }
     if (c.kind === 'sewa' && sewa.isActive(await sewa.get(c.groupJid))) {
       await text(sock, who.jid, 'Sewa grup sudah aktif. Cek status sebelum bayar.');
+      return true;
+    }
+    if (c.kind === 'jadibot' && !await require('./rental-jadibot').canSell(sock)) {
+      await text(sock, who.jid, 'Slot JadiBot belum siap. Jangan transfer dulu.');
       return true;
     }
     const available = accounts();

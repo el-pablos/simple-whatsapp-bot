@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const database = require('./database');
 
-const ROOT_DIR = path.join(__dirname, '../..');
+const ROOT_DIR = require('../../config').tenant ? '/state' : path.join(__dirname, '../..');
 const MEDIA_DIR = path.join(ROOT_DIR, 'uploads', 'triggers');
 
 async function getTriggers(chatId) {

@@ -9,7 +9,7 @@ const cache = require('../../src/lib/cache');
 const gameAnswers = require('../../src/lib/game-answers');
 
 // WHATSAPP and provider fakes only; the entrypoint, parser, handler, and files are real.
-module.exports = async function fixture(t, { seed: initialSeed = 287129793, now = Date.UTC(2025, 5, 19, 1) } = {}) {
+module.exports = async function fixture(t, { seed: initialSeed = 287129793, now = Date.UTC(2025, 5, 19, 1), launchTenant } = {}) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'moonveil-chat-'));
   const previous = { basePath: database.basePath, ownerNumber: config.ownerNumber, ownerJids: config.ownerJids };
   const [owner, admin, member, other, bot] = [101, 102, 103, 104, 105].map(n => `${n}@s.whatsapp.net`);
@@ -101,7 +101,7 @@ module.exports = async function fixture(t, { seed: initialSeed = 287129793, now 
   await startBot({
     auth: async () => ({ state: { creds: { registered: true } }, saveCreds: async () => {} }),
     socket: () => sock,
-    versionFor: async () => ({ version: [2, 3000, 1] })
+    versionFor: async () => ({ version: [2, 3000, 1] }), launchTenant
   });
   await event('connection.update', { connection: 'open' });
   return {

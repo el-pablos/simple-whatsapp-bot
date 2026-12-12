@@ -6,7 +6,8 @@ const chokidar = require('chokidar');
  * Optimized command loader with lazy loading and hot-reload
  */
 class CommandLoader {
-  constructor(commandsDir) {
+  constructor(commandsDir, allow = () => true) {
+    this.allow = allow;
     this.commandsDir = commandsDir;
     this.commands = new Map();
     this.commandFiles = new Map();
@@ -65,7 +66,7 @@ class CommandLoader {
           const commandName = path.basename(file, '.js');
           // utils.js itu helper bareng, bukan command yang bisa dipanggil user.
           // Sengaja dilewati supaya `.utils` gak muncul sebagai command palsu.
-          if (commandName === 'utils') continue;
+          if (commandName === 'utils' || !this.allow(commandName)) continue;
           
           this.commandFiles.set(commandName, {
             filePath,
@@ -86,7 +87,7 @@ class CommandLoader {
    */
   async loadCommand(commandName) {
     const commandInfo = this.commandFiles.get(commandName);
-    if (!commandInfo) {
+    if (!commandInfo || !this.allow(commandName)) {
       return null;
     }
 
@@ -136,7 +137,7 @@ class CommandLoader {
    * Check if command exists
    */
   hasCommand(commandName) {
-    return this.commandFiles.has(commandName);
+    return this.allow(commandName) && this.commandFiles.has(commandName);
   }
 
   /**
@@ -205,7 +206,7 @@ class CommandLoader {
     this.watcher.on('add', async (filePath) => {
       if (filePath.endsWith('.js')) {
         const commandName = path.basename(filePath, '.js');
-        if (commandName === 'utils') return;
+        if (commandName === 'utils' || !this.allow(commandName)) return;
 
         if (!this.commandFiles.has(commandName)) {
           try {

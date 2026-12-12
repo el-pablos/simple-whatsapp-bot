@@ -90,8 +90,11 @@ async function showMenu(sock, who, context, caption, options) {
 async function paymentDetails(sock, who, o) {
   const account = accounts().find(a => a.key === o.accountId);
   if (!account) return text(sock, who.jid, `Order ${o.id}: rekening order perlu dicek approver. Jangan transfer ulang.`);
-  const sent = await text(sock, who.jid, details(o, account, config.commandPrefix));
-  if (keyId(sent?.key?.id)) await store(sock).setPrompt(o.id, 'proofPrompt', sent.key.id);
+  const key = `mv:${randomBytes(12).toString('hex')}:confirm`;
+  const sent = await buttons(sock, who.jid, details(o, account, config.commandPrefix), [['Konfirmasi Pembayaran', key]]);
+  const db = store(sock);
+  if (sent.textId) await db.setPrompt(o.id, 'proofPrompt', sent.textId, who.jid);
+  if (sent.buttonId) await db.setConfirm(o.id, key, sent.buttonId, who.jid);
 }
 async function orderStatus(sock, who, o) {
   if (o.payment === 'waiting_proof' && !o.proof && o.draftExpiresAt > Date.now() && enabled(sock, o.kind)) {
@@ -171,7 +174,7 @@ async function handleRentalInput(sock, msg) {
     const account = c.stage === 'package' ? available[0] : available.find(a => a.key === c.options.find(([id]) => id === input)?.[2]);
     if (!account) { await text(sock, who.jid, 'Metode pembayaran sudah berubah. Buka ulang checkout.'); return true; }
     const o = await store(sock).createOrder({ ...c, buyerJid: who.jid, buyerIds: ids(...c.buyerIds, ...who.buyerIds),
-      packageId: c.stage === 'account' ? c.packageId : input, accountId: account.key });
+      packageId: c.stage === 'account' ? c.packageId : input, accountId: account.key, accountLabel: account.label });
     await orderStatus(sock, who, o);
   } catch (e) {
     const messages = { CAPACITY_FULL: 'Slot JadiBot lagi penuh. Jangan transfer dulu.', GROUP_CHECKOUT_PENDING: 'Grup ini punya checkout yang belum selesai. Jangan transfer dulu.', ALREADY_ACTIVE: 'JadiBot kamu sudah aktif.' };

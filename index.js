@@ -30,6 +30,7 @@ const gameAnswers = require('./src/lib/game-answers');
 const groupActivity = require('./src/lib/group-activity');
 const sewa = require('./src/lib/sewa');
 const { handleRentalInput } = require('./src/lib/rental-chat');
+const { handleReviewInput, recoverNotices, noteReceipts } = require('./src/lib/rental-review');
 const { hasLinkedSession, pairingOptions, createPairingHandler } = require('./src/lib/pairing');
 const { createLimiter, createChatQueue } = require('./src/lib/concurrency');
 const { installSignalLogGuard } = require('./src/lib/signal-log-guard');
@@ -355,7 +356,7 @@ async function handleMessage(sock, msg, type) {
     performanceMonitor.recordMessage();
     connectionHealth.messageReceived();
 
-    if (await handleRentalInput(sock, msg)) return;
+    if (await handleRentalInput(sock, msg) || await handleReviewInput(sock, msg)) return;
     const body = getMessageText(msg.message);
     const sender = getSender(msg) || jid;
     const isCommand = body.startsWith(config.commandPrefix);
@@ -567,6 +568,7 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
       await commandLoader.initialize();
       await commandLoader.preloadCommands(['help', 'menu', 'ping', 'points', 'coin']);
       await database.preload();
+      await recoverNotices(sock).catch(() => console.warn('Rental: recovery notice belum berhasil.'));
 
       performanceMonitor.start();
       connectionHealth.startMonitoring(sock);
@@ -628,6 +630,8 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
       }
     }
   });
+
+  sock.ev.on('messages.update', updates => noteReceipts(sock, updates).catch(() => console.warn('Rental: receipt belum tersimpan.')));
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     // "append" contains history/backlog; only "notify" is a new message.

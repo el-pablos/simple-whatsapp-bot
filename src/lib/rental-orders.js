@@ -68,7 +68,7 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
   const list = async () => Object.values((await load()).orders);
   const getOrder = async id => ORDER_ID.test(id) ? (await load()).orders[id] || null : null;
   const findOpen = async (ids, now = Date.now()) => (await list()).find(o => openAt(o, now) && sameBuyer(o, ids)) || null;
-  async function createOrder({ kind, buyerJid, buyerIds, buyerName = '', groupJid, groupName, packageId, accountId, now = Date.now() }) {
+  async function createOrder({ kind, buyerJid, buyerIds, buyerName = '', groupJid, groupName, packageId, accountId, accountLabel, now = Date.now() }) {
     const pkg = Object.hasOwn(PACKAGES, kind) && PACKAGES[kind].find(p => p.id === packageId);
     if (!pkg || !DIGEST.test(accountId) || buyerJid !== privateJid(buyerJid) ||
         !Array.isArray(buyerIds) || !buyerIds.includes(buyerJid) || buyerIds.some(x => !x || x !== privateJid(x)) ||
@@ -86,7 +86,7 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
       do { id = `MV-${kind === 'sewa' ? 'SW' : 'JB'}-${randomBytes(6).toString('hex').toUpperCase()}`; } while (state.orders[id]);
       return state.orders[id] = { id, kind, buyerJid, buyerIds: [...new Set(buyerIds)], buyerName,
         ...(kind === 'sewa' && { groupJid, groupName }), packageId, label: pkg.label, days: pkg.days, price: pkg.price,
-        accountId, createdAt: now, draftExpiresAt: now + MS_PER_DAY, payment: 'waiting_proof', fulfillment: 'idle' };
+        accountId, accountLabel, createdAt: now, draftExpiresAt: now + MS_PER_DAY, payment: 'waiting_proof', fulfillment: 'idle' };
     });
   }
   async function recordProof({ id, buyerJid, media, mime, sourceId, promptId, now = Date.now() }) {
@@ -95,12 +95,14 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
       if (o.payment !== 'waiting_proof') fail('PROOF_LOCKED');
       if (!o.proof && o.draftExpiresAt <= now) fail('DRAFT_EXPIRED');
       if (promptId !== undefined && o.proofPrompt !== promptId) fail('STALE_PROMPT');
-      if (o.proof?.sourceId === sourceId) return o;
+      if (o.proofSourceIds?.includes(sourceId)) return o;
+      if ((o.proofSourceIds?.length || 0) >= 10) fail('PROOF_LIMIT');
       if (!Buffer.isBuffer(media) || !media.length || media.length > MAX_PROOF || !IMAGE_TYPES.includes(mime) ||
           typeof sourceId !== 'string' || !sourceId.length || sourceId.length > 128) fail('INVALID_PROOF');
       const handle = `${randomBytes(16).toString('hex')}.proof`;
       await publishBytes(path.join(dir, handle), media, { exclusive: true });
       o.proof = { handle, mime, size: media.length, digest: hash(media), sourceId, at: now };
+      (o.proofSourceIds ||= []).push(sourceId);
       return o;
     });
   }
@@ -173,11 +175,21 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
       return o;
     });
   }
-  function setPrompt(id, field, messageId) {
+  function setPrompt(id, field, messageId, chat) {
     if (!['proofPrompt', 'reviewPrompt'].includes(field) || typeof messageId !== 'string' || !messageId || messageId.length > 128) fail('INVALID_PROMPT');
     return change(state => {
       const o = ORDER_ID.test(id) && state.orders[id];
-      if (o && o.payment === (field === 'proofPrompt' ? 'waiting_proof' : 'review')) o[field] = messageId;
+      if (o && o.payment === (field === 'proofPrompt' ? 'waiting_proof' : 'review')) {
+        o[field] = messageId;
+        if (chat) o[`${field}Chat`] = chat;
+      }
+      return o;
+    });
+  }
+  function setConfirm(id, key, messageId, chat) {
+    return change(state => {
+      const o = ORDER_ID.test(id) && state.orders[id];
+      if (o?.payment === 'waiting_proof' && o.proofPromptChat === chat) o.confirmButton = { key, messageId, chat };
       return o;
     });
   }
@@ -185,7 +197,9 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
     if (!['notice', 'slip'].includes(channel) || jid !== privateJid(jid)) fail('INVALID_SEND');
     return change(state => {
       const o = ORDER_ID.test(id) && state.orders[id];
-      if (!o || o[channel]?.status !== 'queued') return null;
+      if (!o || o[channel]?.status !== 'queued' ||
+          (channel === 'notice' && (o.payment !== 'review' || jid !== approved)) ||
+          (channel === 'slip' && (o.fulfillment !== 'active' || o.expiresAt <= Date.now() || jid !== o.buyerJid))) return null;
       o[channel] = { status: 'sending', jid };
       return o;
     });
@@ -216,7 +230,7 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
     });
   }
   return { list, getOrder, findOpen, createOrder, recordProof, readProof, collectProofs, confirmOrder,
-    reviewOrder, markActive, setPrompt, claimSend, finishSend, recoverSends, noteDelivery };
+    reviewOrder, markActive, setPrompt, setConfirm, claimSend, finishSend, recoverSends, noteDelivery };
 }
 
 module.exports = { createOrders, PACKAGES, ORDER_ID, GROUP_ID, MAX_PROOF, IMAGE_TYPES, privateDir, hash, fail, sameBuyer };

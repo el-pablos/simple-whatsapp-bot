@@ -1,5 +1,6 @@
 const sewa = require('../../lib/sewa');
 const { isOwner } = require('../../lib/permissions');
+const { getContextInfo } = require('../../lib/message');
 const { GROUP_ID } = require('../../lib/rental-orders');
 const { notifyInvoice } = require('../../lib/sewa-invoice');
 
@@ -14,14 +15,18 @@ module.exports = {
       return sock.sendMessage(jid, { text: 'Command ini cuma buat owner.' }, { quoted: msg });
     }
 
-    const explicit = args.filter(arg => arg.includes('@g.us'));
-    const mentions = msg.message?.extendedTextMessage?.contextInfo?.mentionedJid;
-    const targets = explicit.length ? explicit : Array.isArray(mentions) && mentions.length ? mentions : [jid];
-    const [groupId] = targets;
-    const pkgArg = args.find(arg => !arg.includes('@'));
-    if (targets.length !== 1 || typeof groupId !== 'string' || !GROUP_ID.test(groupId)) {
-      return sock.sendMessage(jid, { text: 'Sebutin ID grup (akhiran @g.us) atau tag grupnya.' }, { quoted: msg });
+    const tags = getContextInfo(msg.message)?.groupMentions ?? [];
+    const target = args.slice(0, -1).join(' ');
+    const { groupJid, groupSubject } = tags[0] || {};
+    // The label checks the tagged text; only the explicit JID or native tag can choose a group.
+    const label = String(groupSubject ?? '').trim().replace(/\s+/g, ' ');
+    const name = target.startsWith('@') ? target.slice(1) : '';
+    const matchesTag = target === groupJid || name === groupJid || (label && name === label && !GROUP_ID.test(name));
+    const groupId = tags.length === 1 && matchesTag ? groupJid : tags.length === 0 ? target : null;
+    if (typeof groupId !== 'string' || !GROUP_ID.test(groupId)) {
+      return sock.sendMessage(jid, { text: 'Tulis satu ID grup (akhiran @g.us) atau tag grupnya, lalu ID paket.' }, { quoted: msg });
     }
+    const pkgArg = args.at(-1);
 
     const pkg = sewa.findPackage(pkgArg);
     if (!pkg) {

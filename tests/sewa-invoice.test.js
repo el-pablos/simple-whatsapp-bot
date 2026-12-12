@@ -61,6 +61,31 @@ test('manual invoice follows the target group, current approved roles and commit
   assert.deepEqual(recipients(row), { [f.owner]: 'relayed', [f.admin]: 'relayed', [f.member]: 'held' });
 });
 
+test('a unique authenticated bot LID is enough for membership, but not an unbound or conflicting identity', async t => {
+  const f = await fixture(t);
+  const lid = '8090@lid';
+  f.sock.user.lid = '8090:2@lid';
+  approveAdmins(t, `${target}=8002@lid`, `${target}=8888@lid`);
+  let mode = 'valid';
+  t.mock.method(f.sock, 'groupMetadata', async () => {
+    const meta = targetMetadata(f);
+    meta.participants[0] = { id: mode === 'unbound' ? '8099@lid' : lid, admin: 'admin' };
+    meta.participants.push({ id: '8888@lid', admin: 'admin' });
+    if (mode === 'conflict') meta.participants[0].phoneNumber = '777@s.whatsapp.net';
+    if (mode === 'duplicate') meta.participants.push({ id: lid, admin: null });
+    return meta;
+  });
+  const sent = invoices(await add(f, 'auth-lid'));
+  assert.deepEqual(sent.map(x => x.jid).sort(), [f.owner, f.admin].sort());
+  const [invoice] = records((await f.read('sewa'))[target]);
+  assert.deepEqual(recipients(invoice), { [f.owner]: 'relayed', [f.admin]: 'relayed', '8888@lid': 'held' });
+  for (mode of ['unbound', 'conflict', 'duplicate']) {
+    assert.equal(invoices(await add(f, mode)).length, 0, mode);
+    const latest = records((await f.read('sewa'))[target]).at(-1);
+    assert.deepEqual(recipients(latest), { [f.owner]: 'held', '8002@lid': 'held', '8888@lid': 'held' }, mode);
+  }
+});
+
 test('missing, wrong-target or conflicting metadata holds unverified recipients; roles are fetched again on renewal', async t => {
   const f = await fixture(t);
   approveAdmins(t, `${target}=8002@lid`, `${target}=8888@lid`);

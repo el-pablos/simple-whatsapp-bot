@@ -71,8 +71,11 @@ function addManual(chatId, days, key) {
 
 function claimInvoice(chatId, id, recipients) {
   return change(data => {
-    const record = data[chatId]?.activationInvoices?.[id];
-    if (!record || record.recipients !== null || record.expiresAt <= Date.now()) return null;
+    const row = data[chatId];
+    const record = row?.activationInvoices?.[id];
+    if (record?.groupJid !== chatId || record.recipients !== null || record.expiresAt <= Date.now()) return null;
+    const receipt = row.orderReceipts?.[id];
+    if (record.kind === 'checkout' && (!receipt || receipt.activatedAt !== record.activatedAt || receipt.expiresAt !== record.expiresAt)) return null;
     record.recipients = recipients;
     return record;
   });

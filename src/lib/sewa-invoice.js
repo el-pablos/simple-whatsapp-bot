@@ -5,6 +5,7 @@ const { privateJid, getBotJids } = require('./permissions');
 const { clean, wib } = require('./rental-copy');
 
 const pn = jid => jid?.endsWith('@s.whatsapp.net');
+const coherent = ids => ids.filter(pn).length <= 1 && ids.filter(id => !pn(id)).length <= 1;
 const admin = role => role === 'admin' || role === 'superadmin';
 async function bounded(op) {
   let timer;
@@ -25,21 +26,22 @@ function resolveRecipients(sock, group, meta) {
   const rows = subject ? meta.participants.map(p => {
     const id = privateJid(p?.id), phone = privateJid(p?.phoneNumber), lid = privateJid(p?.lid);
     const ids = [...new Set([id, phone, lid].filter(Boolean))];
-    const valid = id && (p.phoneNumber === undefined || p.phoneNumber === null || pn(phone)) &&
-      (p.lid === undefined || p.lid === null || lid?.endsWith('@lid')) && ids.filter(pn).length === 1 && ids.filter(x => !pn(x)).length <= 1;
-    return { ids, phone: valid && ids.find(pn), role: p?.admin };
+    const valid = id && (p.phoneNumber == null || pn(phone)) && (p.lid == null || lid?.endsWith('@lid')) && coherent(ids);
+    return { ids, valid, phone: ids.find(pn), role: p?.admin };
   }) : [];
   const matches = jid => rows.filter(r => r.ids.includes(jid));
-  const unique = row => row?.phone && row.ids.every(x => matches(x).length === 1);
+  const unique = row => row?.valid && row.ids.every(x => matches(x).length === 1);
   const own = getBotJids(sock).map(privateJid).filter(Boolean);
   const botRows = rows.filter(r => r.ids.some(id => own.includes(id)));
-  const ready = subject && botRows.length === 1 && unique(botRows[0]);
-  const bots = new Set([...own, ...botRows.flatMap(row => row.ids)]);
+  const [bot] = botRows;
+  const bots = [...new Set([...own, ...(bot?.ids || [])])];
+  // Membership can be established by the socket's LID alone. DMs still need a verified PN.
+  const ready = botRows.length === 1 && unique(bot) && coherent(bots);
   const recipients = {};
   for (const jid of new Set([...owners, ...admins])) {
-    if (bots.has(jid)) continue;
+    if (own.includes(jid) || (ready && bots.includes(jid))) continue;
     const [row] = matches(jid);
-    const verified = ready && unique(row);
+    const verified = ready && row?.phone && unique(row);
     // An explicit owner PN does not need a group role. Admins and LID aliases need fresh metadata.
     const allowed = ready && (verified ? owners.has(jid) || (admins.has(jid) && admin(row.role)) : !row && owners.has(jid) && pn(jid));
     const dm = verified ? row.phone : jid;

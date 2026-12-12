@@ -33,7 +33,7 @@ module.exports = {
       }, { quoted: msg });
     }
 
-    if (await startCheckout(sock, msg, { kind: 'sewa', groupJid: args[0] })) return;
+    if (config.rental?.sewa && await startCheckout(sock, msg, { kind: 'sewa', groupJid: args[0] })) return;
 
     const info = [
       theme.banner(),

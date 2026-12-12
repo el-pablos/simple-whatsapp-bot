@@ -20,8 +20,11 @@ async function read(file) {
   return data;
 }
 
-async function publish(file, data, { exclusive = false } = {}) {
-  const bytes = JSON.stringify(data);
+function publish(file, data, options) {
+  return publishBytes(file, JSON.stringify(data), options);
+}
+
+async function publishBytes(file, bytes, { exclusive = false } = {}) {
   const temp = `${file}.${randomUUID()}.tmp`;
   const directory = await fs.open(path.dirname(file), 'r');
   let handle, created = false, published = false;
@@ -97,4 +100,4 @@ async function backup(file, snapshot) {
   catch (error) { if (error.code !== 'EEXIST') throw error; }
 }
 
-module.exports = { atomic, read, transactionId, unchanged, backup, META };
+module.exports = { atomic, read, publish, publishBytes, transactionId, unchanged, backup, META };

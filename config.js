@@ -20,6 +20,16 @@ module.exports = {
   commandPrefix: process.env.COMMAND_PREFIX || '.',
   sessionName: process.env.SESSION_NAME || 'session',
   timezone: process.env.TIMEZONE || 'Asia/Jakarta',
+  rental: {
+    sewa: process.env.SEWA_CHECKOUT === 'true',
+    jadibot: process.env.JADIBOT_CHECKOUT === 'true',
+    approverJid: process.env.RENTAL_APPROVER_JID || '',
+    capacity: Number(process.env.JADIBOT_CAPACITY || 0),
+    accounts: [
+      { id: 'gopay', label: 'GoPay', number: process.env.RENTAL_GOPAY || '', holder: process.env.RENTAL_ACCOUNT_HOLDER || '' },
+      { id: 'bca', label: 'BCA', number: process.env.RENTAL_BCA || '', holder: process.env.RENTAL_ACCOUNT_HOLDER || '' }
+    ]
+  },
 
   // Runtime JSON files. These are created automatically and must never be committed.
   databaseFiles: {

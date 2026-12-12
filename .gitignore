@@ -66,6 +66,8 @@ logs/pm2-error.log
 logs/pm2-out.log
 pm2-*.log
 sewa.json
+sewa.json.lock
+.rental/
 rpg-user.json
 notes.json
 rpg-guilds.json

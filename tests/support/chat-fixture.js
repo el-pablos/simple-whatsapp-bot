@@ -68,7 +68,7 @@ module.exports = async function fixture(t, { seed: initialSeed = 287129793, now 
       return { key: { remoteJid: jid, id: `reply-${sent.length}`, fromMe: true } };
     },
     async groupMetadata(jid) {
-      return { id: jid, subject: 'Fixture Hub', owner, participants: [
+      return { id: jid, subject: 'Fixture Hub', owner, announce: false, participants: [
         { id: owner, admin: 'superadmin' }, { id: admin, admin: 'admin' },
         { id: member }, { id: other }, { id: bot, admin: 'admin' }
       ] };
@@ -89,10 +89,10 @@ module.exports = async function fixture(t, { seed: initialSeed = 287129793, now 
     await Promise.all(listeners.get(name).map(listener => listener(data)));
     return sent.slice(start);
   };
-  function envelope(text, { id = `fixture-${++sequence}`, sender = member, chat = group, mentions, quoted, fromMe, message } = {}) {
+  function envelope(text, { id = `fixture-${++sequence}`, sender = member, chat = group, mentions, quoted, fromMe, message, key } = {}) {
     chats.add(chat);
     const contextInfo = { mentionedJid: mentions, ...quoted };
-    return { key: { id, remoteJid: chat, participant: chat.endsWith('@g.us') ? sender : undefined, fromMe },
+    return { key: { id, remoteJid: chat, participant: chat.endsWith('@g.us') ? sender : undefined, fromMe, ...key },
       message: message ?? (mentions || quoted ? { extendedTextMessage: { text, contextInfo } } : { conversation: text }) };
   }
 

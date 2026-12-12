@@ -29,6 +29,7 @@ const sambungKata = require('./src/lib/sambung-kata');
 const gameAnswers = require('./src/lib/game-answers');
 const groupActivity = require('./src/lib/group-activity');
 const sewa = require('./src/lib/sewa');
+const { handleRentalInput } = require('./src/lib/rental-chat');
 const { hasLinkedSession, pairingOptions, createPairingHandler } = require('./src/lib/pairing');
 const { createLimiter, createChatQueue } = require('./src/lib/concurrency');
 const { installSignalLogGuard } = require('./src/lib/signal-log-guard');
@@ -354,6 +355,7 @@ async function handleMessage(sock, msg, type) {
     performanceMonitor.recordMessage();
     connectionHealth.messageReceived();
 
+    if (await handleRentalInput(sock, msg)) return;
     const body = getMessageText(msg.message);
     const sender = getSender(msg) || jid;
     const isCommand = body.startsWith(config.commandPrefix);

@@ -1,7 +1,7 @@
 const config = require('../../../config');
 const sewa = require('../../lib/sewa');
 const theme = require('../../lib/biblical-theme');
-const { isOwner } = require('../../lib/permissions');
+const { startCheckout } = require('../../lib/rental-chat');
 
 module.exports = {
   name: 'sewa',
@@ -30,6 +30,8 @@ module.exports = {
         ].join('\n')
       }, { quoted: msg });
     }
+
+    if (await startCheckout(sock, msg, { kind: 'sewa', groupJid: args[0] })) return;
 
     const info = [
       theme.banner(),

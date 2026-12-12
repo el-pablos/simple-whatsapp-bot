@@ -4,7 +4,6 @@ const { execFileSync } = require('node:child_process');
 const { createDecipheriv, createCipheriv, createHmac, createHash } = require('node:crypto');
 const fs = require('node:fs/promises');
 const { join } = require('node:path');
-const { Readable } = require('node:stream');
 const { Reader } = require('protobufjs/minimal');
 const { proto, getMediaKeys, encodeWAMessage } = require('@whiskeysockets/baileys');
 const { probe } = require('../src/lib/local-media');
@@ -30,8 +29,12 @@ async function setup(t) {
   run('-f','lavfi','-i','testsrc2=s=80x60:r=15:d=5.4','-f','lavfi','-i','sine=frequency=440:duration=5.4','-shortest','-c:v','libx264','-c:a','aac',video);
   run('-i',video,'-an','-c:v','copy',silent);
   const src=new Map();
-  const axios=(await import('axios')).default;
-  t.mock.method(axios,'get',async (url,opts)=>{ assert.ok(src.has(url)); assert.equal(opts.responseType,'stream'); return {data:Readable.from([src.get(url)])}; });
+  t.mock.method(global, 'fetch', async (url, opts) => {
+    assert.ok(src.has(url));
+    assert.equal(opts.method, 'GET');
+    assert.equal(opts.redirect, 'manual');
+    return new Response(src.get(url));
+  });
   async function attachment(file, name) {
     const bytes=await fs.readFile(file), key=Buffer.alloc(32,2);
     const { iv,cipherKey,macKey }=await getMediaKeys(key,'video');

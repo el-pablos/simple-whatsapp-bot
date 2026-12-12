@@ -21,7 +21,7 @@ const apiManager = require('./src/lib/api-manager');
 const cache = require('./src/lib/cache');
 const performanceMonitor = require('./src/lib/performance-monitor');
 const connectionHealth = require('./src/lib/connection-health');
-const { getMessageText } = require('./src/lib/message');
+const { getMessageText, unwrapMessage } = require('./src/lib/message');
 const { getSender, mentionJid } = require('./src/lib/permissions');
 const { getDateParts } = require('./src/lib/time');
 const aliases = require('./src/lib/command-aliases');
@@ -29,6 +29,10 @@ const sambungKata = require('./src/lib/sambung-kata');
 const gameAnswers = require('./src/lib/game-answers');
 const groupActivity = require('./src/lib/group-activity');
 const sewa = require('./src/lib/sewa');
+const { handleRentalInput } = require('./src/lib/rental-chat');
+const { handleReviewInput, recoverNotices, noteReceipts } = require('./src/lib/rental-review');
+const { recoverSewa, leaveExpired } = require('./src/lib/rental-fulfillment');
+const rentalJadiBot = require('./src/lib/rental-jadibot');
 const { hasLinkedSession, pairingOptions, createPairingHandler } = require('./src/lib/pairing');
 const { createLimiter, createChatQueue } = require('./src/lib/concurrency');
 const { installSignalLogGuard } = require('./src/lib/signal-log-guard');
@@ -42,7 +46,7 @@ ffmpeg.setFfmpegPath(ffmpegPath);
 
 const CommandLoader = require('./src/lib/command-loader');
 const commandsDir = path.join(__dirname, 'src/commands/main');
-const commandLoader = new CommandLoader(commandsDir);
+const commandLoader = new CommandLoader(commandsDir, config.tenant ? require('./src/lib/tenant-commands') : undefined);
 
 const backgroundIntervals = [];
 let reconnectTimer = null;
@@ -255,7 +259,7 @@ async function sendStickerFromUrl(sock, jid, url, quotedMsg) {
     });
     const buffer = Buffer.from(response.data);
 
-    const tempDir = path.join(__dirname, 'temp');
+    const tempDir = config.tenant ? '/state/tmp' : path.join(__dirname, 'temp');
     await fs.promises.mkdir(tempDir, { recursive: true });
     const unique = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
     tempInput = path.join(tempDir, `autoresponder_${unique}.jpg`);
@@ -354,9 +358,11 @@ async function handleMessage(sock, msg, type) {
     performanceMonitor.recordMessage();
     connectionHealth.messageReceived();
 
+    if (!config.tenant && (await handleRentalInput(sock, msg) || await handleReviewInput(sock, msg, rentalJadiBot.afterReview))) return;
     const body = getMessageText(msg.message);
     const sender = getSender(msg) || jid;
-    const isCommand = body.startsWith(config.commandPrefix);
+    // Unknown native-flow payloads still reach legacy passive handlers, never the command loader.
+    const isCommand = !unwrapMessage(msg.message)?.interactiveResponseMessage && body.startsWith(config.commandPrefix);
 
     if (!isCommand && jid.endsWith('@g.us')) {
       await groupActivity.record(msg, type).catch(error => {
@@ -411,7 +417,7 @@ async function handleMessage(sock, msg, type) {
     if (!isCommand) return;
 
     // Cek sewa: kalau grup expired, tolak semua command kecuali .sewa dan .owner
-    if (jid.endsWith('@g.us')) {
+    if (!config.tenant && jid.endsWith('@g.us')) {
       const entry = await sewa.get(jid);
       if (entry && !sewa.isActive(entry) && !['sewa', 'owner', 'help', 'menu'].includes(String(body.slice(config.commandPrefix.length).trim().split(/\s+/)[0] || '').toLowerCase())) {
         return sock.sendMessage(jid, { text: '⏳ Masa sewa bot di grup ini udah habis. Ketik *.sewa* buat lihat paket, atau hubungi owner.' }, { quoted: msg });
@@ -428,7 +434,7 @@ async function handleMessage(sock, msg, type) {
       if (failed) return;
       failed = true;
       performanceMonitor.recordError(`command:${command}`);
-      void ownerAlerts.report('command', command, sock);
+      if (!config.tenant) void ownerAlerts.report('command', command, sock);
     };
     try {
       const cmd = await commandLoader.getCommand(command);
@@ -447,7 +453,8 @@ async function handleMessage(sock, msg, type) {
   }
 }
 
-async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, versionFor = fetchLatestBaileysVersion } = {}) {
+async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, versionFor = fetchLatestBaileysVersion, launchTenant } = {}) {
+  if (config.tenant) throw new Error('Gunakan runtime tenant terisolasi.');
   const { state, saveCreds } = await auth(config.sessionName);
   let options;
   try {
@@ -511,6 +518,7 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
     if (!connection) return pairing;
 
     if (connection === 'close') {
+      rentalJadiBot.detach(sock);
       ownerAlerts.close(sock);
       const reason = lastDisconnect?.error?.message || 'unknown';
       connectionHealth.connectionClosed(reason);
@@ -546,7 +554,7 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
       if (reconnectTimer) clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(() => {
         reconnectTimer = null;
-        startBot({ auth, socket, versionFor }).catch(error => console.error('Reconnect failed:', error.message));
+        startBot({ auth, socket, versionFor, launchTenant }).catch(error => console.error('Reconnect failed:', error.message));
       }, delay);
       return;
     }
@@ -565,6 +573,9 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
       await commandLoader.initialize();
       await commandLoader.preloadCommands(['help', 'menu', 'ping', 'points', 'coin']);
       await database.preload();
+      await recoverNotices(sock).catch(() => console.warn('Rental: recovery notice belum berhasil.'));
+      await recoverSewa(sock).catch(() => console.warn('Rental: recovery sewa belum berhasil.'));
+      await rentalJadiBot.bind(sock, launchTenant).catch(() => console.warn('Rental: recovery JadiBot belum berhasil.'));
 
       performanceMonitor.start();
       connectionHealth.startMonitoring(sock);
@@ -582,12 +593,8 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
 
       // Cek sewa expired saat startup, leave grup yang udah lewat masa aktif.
       try {
-        const expired = await sewa.expired();
-        for (const item of expired) {
-          console.log(`Sewa expired: ${item.jid}, bot leaving...`);
-          await sock.sendMessage(item.jid, { text: '⏳ Masa sewa grup ini udah habis. Bot akan keluar. Sewa lagi di .sewa ya!' }).catch(() => {});
-          await sock.groupLeave(item.jid).catch(() => {});
-          await sewa.remove(item.jid);
+        if (config.sewaAutoLeave === true) {
+          for (const item of await sewa.expired()) await leaveExpired(sock, item.jid).catch(() => console.warn('Sewa: cleanup ditahan; cek ulang saat reconnect.'));
         }
         const soon = await sewa.expiringSoon();
         for (const item of soon) {
@@ -598,7 +605,14 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
     }
   });
 
+  registerChatListeners(sock);
+  sock.ev.on('messages.update', updates => noteReceipts(sock, updates).catch(() => console.warn('Rental: receipt belum tersimpan.')));
+  return sock;
+}
+
+function registerChatListeners(sock, serving = () => true) {
   sock.ev.on('group-participants.update', async ({ id, participants, action }) => {
+    if (!serving()) return;
     if (!['add', 'remove'].includes(action)) return;
 
     const messageTemplate = action === 'add'
@@ -629,20 +643,38 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     // "append" contains history/backlog; only "notify" is a new message.
-    if (type && type !== 'notify') return;
+    if (!serving() || (type && type !== 'notify')) return;
     await Promise.all((messages || []).map(message =>
       enqueueMessage(message?.key?.remoteJid || 'unknown', () =>
-        withRewardEvent(message, () => handleMessage(sock, message, type))
+        serving() && withRewardEvent(message, () => handleMessage(sock, message, type))
       ).catch(error => {
         performanceMonitor.recordError('message_processing');
       })
     ));
   });
 
-  return sock;
+}
+
+async function initializeTenant(sock, serving) {
+  if (!config.tenant || process.getuid() === 0) throw new Error('Worker tenant harus nonroot.');
+  await Promise.all(['/state/data', '/state/tmp'].map(dir => fs.promises.mkdir(dir, { recursive: true, mode: 0o700 })));
+  await commandLoader.initialize();
+  await commandLoader.preloadCommands(['ping', 'menu', 'help', 'points']);
+  await database.preload();
+  registerChatListeners(sock, serving);
+  return {
+    enable: () => { void pollBackground(sock).catch(() => {}); },
+    async stop() {
+      clearBackgroundIntervals();
+      await commandLoader.shutdown();
+      await database.flush();
+      await cache.shutdown();
+    }
+  };
 }
 
 async function stopBackground() {
+  await rentalJadiBot.stop();
   ownerAlerts.close();
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
@@ -693,4 +725,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { startBot, stopBackground, installProcessErrorHandlers, installSignalLogGuard };
+module.exports = { initializeTenant, startBot, stopBackground, installProcessErrorHandlers, installSignalLogGuard };

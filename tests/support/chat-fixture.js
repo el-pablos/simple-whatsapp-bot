@@ -9,7 +9,7 @@ const cache = require('../../src/lib/cache');
 const gameAnswers = require('../../src/lib/game-answers');
 
 // WHATSAPP and provider fakes only; the entrypoint, parser, handler, and files are real.
-module.exports = async function fixture(t, { seed: initialSeed = 287129793, now = Date.UTC(2025, 5, 19, 1) } = {}) {
+module.exports = async function fixture(t, { seed: initialSeed = 287129793, now = Date.UTC(2025, 5, 19, 1), launchTenant, open = true } = {}) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'moonveil-chat-'));
   const previous = { basePath: database.basePath, ownerNumber: config.ownerNumber, ownerJids: config.ownerJids };
   const [owner, admin, member, other, bot] = [101, 102, 103, 104, 105].map(n => `${n}@s.whatsapp.net`);
@@ -65,10 +65,10 @@ module.exports = async function fixture(t, { seed: initialSeed = 287129793, now 
     } },
     async sendMessage(jid, body, options) {
       sent.push({ jid, ...body, options });
-      return { key: { remoteJid: jid, id: `reply-${sent.length}`, fromMe: true } };
+      return { key: { remoteJid: jid, id: options?.messageId || `reply-${sent.length}`, fromMe: true } };
     },
     async groupMetadata(jid) {
-      return { id: jid, subject: 'Fixture Hub', owner, participants: [
+      return { id: jid, subject: 'Fixture Hub', owner, announce: false, participants: [
         { id: owner, admin: 'superadmin' }, { id: admin, admin: 'admin' },
         { id: member }, { id: other }, { id: bot, admin: 'admin' }
       ] };
@@ -89,10 +89,10 @@ module.exports = async function fixture(t, { seed: initialSeed = 287129793, now 
     await Promise.all(listeners.get(name).map(listener => listener(data)));
     return sent.slice(start);
   };
-  function envelope(text, { id = `fixture-${++sequence}`, sender = member, chat = group, mentions, quoted, fromMe, message } = {}) {
+  function envelope(text, { id = `fixture-${++sequence}`, sender = member, chat = group, mentions, quoted, fromMe, message, key } = {}) {
     chats.add(chat);
     const contextInfo = { mentionedJid: mentions, ...quoted };
-    return { key: { id, remoteJid: chat, participant: chat.endsWith('@g.us') ? sender : undefined, fromMe },
+    return { key: { id, remoteJid: chat, participant: chat.endsWith('@g.us') ? sender : undefined, fromMe, ...key },
       message: message ?? (mentions || quoted ? { extendedTextMessage: { text, contextInfo } } : { conversation: text }) };
   }
 
@@ -101,9 +101,9 @@ module.exports = async function fixture(t, { seed: initialSeed = 287129793, now 
   await startBot({
     auth: async () => ({ state: { creds: { registered: true } }, saveCreds: async () => {} }),
     socket: () => sock,
-    versionFor: async () => ({ version: [2, 3000, 1] })
+    versionFor: async () => ({ version: [2, 3000, 1] }), launchTenant
   });
-  await event('connection.update', { connection: 'open' });
+  if (open) await event('connection.update', { connection: 'open' });
   return {
     dir, group, owner, admin, member, other, bot, sock, sent, calls, envelope, event,
     send: (text, options = {}) => event('messages.upsert', { type: options.type ?? 'notify', messages: [envelope(text, options)] }),

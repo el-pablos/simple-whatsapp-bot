@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DEFAULT_CONNECTION_CONFIG } = require('@whiskeysockets/baileys');
-const { SessionRecord, SessionCipher } = require('libsignal');
+// The 6.x guard stays covered with the original Signal implementation, test-only.
+const { SessionRecord, SessionCipher } = require('libsignal-node-6');
 const { startBot, installSignalLogGuard } = require('../index');
 
 const secret = 'fixture-private-ratchet';
@@ -22,7 +23,10 @@ test('session rotation does not print private ratchet material; unrelated warnin
     record.openSession(session);
     console.warn('group sync failed', 'Timed Out');
     assert.equal(session.indexInfo.closed, -1);
-    assert.ok(lines.some(line => line[0] === 'Closing session:'));
+    assert.deepEqual(lines.find(line => line[0] === 'Closing session'), ['Closing session']);
+    // Keep probing the legacy log shape that carries the full session object.
+    console.info('Closing session:', session);
+    assert.deepEqual(lines.at(-1), ['Closing session:']);
     assert.doesNotMatch(JSON.stringify(lines), new RegExp(secret));
     assert.ok(lines.some(line => line[0] === 'group sync failed' && line[1] === 'Timed Out'));
   } finally { Object.assign(console, saved); }

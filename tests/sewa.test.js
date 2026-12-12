@@ -34,7 +34,7 @@ test('sewa: expired groups are detected', async () => {
   // Add a group that's already expired
   const data = await sewa.load();
   data['120363000000099@g.us'] = { expired: Date.now() - 1000, addedAt: Date.now() - 2000 };
-  await sewa.save(data);
+  await fs.promises.writeFile(database.getFilePath('sewa'), JSON.stringify(data), { mode: 0o600 });
   const expired = await sewa.expired();
   assert.ok(expired.some(item => item.jid === '120363000000099@g.us'));
 });
@@ -43,7 +43,7 @@ test('sewa: expiringSoon detects groups within 1 day', async () => {
   const data = await sewa.load();
   const soonJid = '120363000000098@g.us';
   data[soonJid] = { expired: Date.now() + 12 * 3600 * 1000, addedAt: Date.now() }; // 12 hours
-  await sewa.save(data);
+  await fs.promises.writeFile(database.getFilePath('sewa'), JSON.stringify(data), { mode: 0o600 });
   const soon = await sewa.expiringSoon();
   assert.ok(soon.some(item => item.jid === soonJid));
 });

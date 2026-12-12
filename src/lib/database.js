@@ -8,7 +8,7 @@ const config = require('../../config');
  */
 class Database {
   constructor() {
-    this.basePath = path.join(__dirname, '../..');
+    this.basePath = config.tenant ? '/state/data' : path.join(__dirname, '../..');
     
     // Database file paths from config
     this.files = { ...config.databaseFiles };
@@ -36,6 +36,7 @@ class Database {
    * Save database with batch writing
    */
   save(dbName, data) {
+    if (dbName === 'sewa') throw new Error('Sewa harus lewat durable writer.');
     const filePath = this.getFilePath(dbName);
     cache.setJson(filePath, data);
   }

@@ -1,5 +1,7 @@
 const fs = require('fs');
 const path = require('path');
+const config = require('../../config');
+const tenantAllowed = require('./tenant-commands');
 
 const COMMANDS_DIR = path.join(__dirname, '../commands/main');
 
@@ -28,7 +30,7 @@ const CATEGORIES = [
   },
   {
     title: 'Admin',
-    commands: ['addtrigger', 'deltrigger', 'listtriggers', 'autoresponder', 'broadcast', 'performance', 'sewa', 'sewaadd', 'sewalist']
+    commands: ['addtrigger', 'deltrigger', 'listtriggers', 'autoresponder', 'broadcast', 'performance', 'sewa', 'jadibot', 'konfirmasi', 'acc', 'tolak', 'ordercek', 'sewaadd', 'sewalist']
   },
   {
     title: 'RPG',
@@ -46,6 +48,7 @@ function listCommandNames() {
     return fs.readdirSync(COMMANDS_DIR)
       .filter(file => file.endsWith('.js'))
       .map(file => path.basename(file, '.js'))
+      .filter(name => !config.tenant || tenantAllowed(name))
       .sort();
   } catch (error) {
     console.error('Command catalog: cannot read commands directory:', error.message);
@@ -56,7 +59,7 @@ function listCommandNames() {
 function isValidCommandName(name) {
   if (typeof name !== 'string') return false;
   if (!/^[a-z0-9_-]+$/.test(name)) return false;
-  if (name === 'utils' || name === 'index') return false;
+  if (name === 'utils' || name === 'index' || (config.tenant && !tenantAllowed(name))) return false;
   return fs.existsSync(path.join(COMMANDS_DIR, `${name}.js`));
 }
 

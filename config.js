@@ -1,4 +1,5 @@
-require('dotenv').config();
+const tenant = process.env.MOONVEIL_TENANT === '1';
+if (!tenant) require('dotenv').config();
 
 function envList(name) {
   return String(process.env[name] || '')
@@ -10,6 +11,7 @@ function envList(name) {
 const ownerNumber = String(process.env.OWNER_NUMBER || '').trim().replace(/^\+/, '');
 
 module.exports = {
+  tenant,
   botName: process.env.BOT_NAME || 'Moonveil',
   ownerName: process.env.OWNER_NAME || 'Moonveil',
   // Human owner's number. The bot account is also treated as an owner fallback.
@@ -19,7 +21,19 @@ module.exports = {
   ownerGithub: process.env.OWNER_GITHUB || 'el-pablos',
   commandPrefix: process.env.COMMAND_PREFIX || '.',
   sessionName: process.env.SESSION_NAME || 'session',
+  sewaAutoLeave: !tenant && process.env.SEWA_AUTO_LEAVE === 'true',
   timezone: process.env.TIMEZONE || 'Asia/Jakarta',
+  rental: {
+    sewa: process.env.SEWA_CHECKOUT === 'true',
+    jadibot: process.env.JADIBOT_CHECKOUT === 'true',
+    approverJid: process.env.RENTAL_APPROVER_JID || '',
+    capacity: Number(process.env.JADIBOT_CAPACITY || 0),
+    sandboxRoot: process.env.JADIBOT_SANDBOX_ROOT || '',
+    accounts: [
+      { id: 'gopay', label: 'GoPay', number: process.env.RENTAL_GOPAY || '', holder: process.env.RENTAL_ACCOUNT_HOLDER || '' },
+      { id: 'bca', label: 'BCA', number: process.env.RENTAL_BCA || '', holder: process.env.RENTAL_ACCOUNT_HOLDER || '' }
+    ]
+  },
 
   // Runtime JSON files. These are created automatically and must never be committed.
   databaseFiles: {

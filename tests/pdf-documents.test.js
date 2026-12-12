@@ -18,12 +18,13 @@ async function sample(widths, title) {
 async function setup(t) {
   const f = await fixture(t);
   const files = new Map(), calls = [], readBytes = new Map();
-  const axios = (await import('axios')).default;
-  t.mock.method(axios, 'get', async (url, options) => {
+  t.mock.method(global, 'fetch', async (url, options) => {
     calls.push(url);
-    assert.equal(options.responseType, 'stream');
+    assert.equal(options.method, 'GET');
+    assert.equal(options.redirect, 'manual');
+    assert.ok(options.signal instanceof AbortSignal);
     assert.ok(files.has(url), 'unknown fixture');
-    return { data: Readable.from(files.get(url)()) };
+    return new Response(Readable.toWeb(Readable.from(files.get(url)(), { highWaterMark: 1 }), { strategy: { highWaterMark: 1 } }));
   });
   async function document(bytes, id) {
     const mediaKey = Buffer.alloc(32, 7);

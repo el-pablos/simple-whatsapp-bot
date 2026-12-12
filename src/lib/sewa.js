@@ -3,6 +3,10 @@
 // Tiap grup yang nyewa punya masa aktif; kalau habis, bot auto-leave.
 
 const database = require('./database');
+const { read, publish } = require('./rpg-transaction');
+const { withLock } = require('./rental-lock');
+const file = () => database.getFilePath('sewa');
+const groupId = /^\d+(?:-\d+)?@g\.us$/;
 
 const MS_PER_DAY = 86400000;
 
@@ -12,32 +16,58 @@ const PACKAGES = [
   { id: '60', days: 60, price: 20000, label: '60 hari' }
 ];
 
-async function load() {
-  return await database.load('sewa');
+const load = () => read(file());
+function change(fn) {
+  const target = file();
+  return withLock(target, async () => {
+    const data = await read(target);
+    const before = JSON.stringify(data);
+    const result = await fn(data);
+    if (JSON.stringify(data) !== before) await publish(target, data);
+    return result;
+  });
 }
-
-async function save(data) {
-  database.save('sewa', data);
+function extend(data, chatId, days, now) {
+  if (!groupId.test(chatId) || !Number.isSafeInteger(days) || days < 1 || days > 36500) throw new Error('Paket sewa tidak valid.');
+  const entry = data[chatId];
+  if (!entry) return data[chatId] = { expired: now + days * MS_PER_DAY, addedAt: now };
+  if (!Number.isSafeInteger(entry.expired)) throw new Error('Expiry sewa tidak valid.');
+  entry.expired = Math.max(entry.expired, now) + days * MS_PER_DAY;
+  entry.renewedAt = now;
+  return entry;
 }
+function add(chatId, days) { return change(data => extend(data, chatId, days, Date.now())); }
 
-async function add(chatId, days) {
-  const data = await load();
-  const now = Date.now();
-  if (!data[chatId]) {
-    data[chatId] = { expired: now + days * MS_PER_DAY, addedAt: now };
-  } else {
-    const base = Math.max(data[chatId].expired, now);
-    data[chatId].expired = base + days * MS_PER_DAY;
-    data[chatId].renewedAt = now;
-  }
-  await save(data);
-  return data[chatId];
+function activationReceipt(chatId, orderId) {
+  return get(chatId).then(entry => entry?.orderReceipts?.[orderId] || null);
 }
-
-async function remove(chatId) {
-  const data = await load();
-  delete data[chatId];
-  await save(data);
+function activateOrder(chatId, { orderId, days, now, eligible }) {
+  if (!groupId.test(chatId) || !/^MV-SW-[A-F0-9]{12}$/.test(orderId)) throw new Error('Order sewa tidak valid.');
+  return change(async data => {
+    const previous = data[chatId]?.orderReceipts?.[orderId];
+    if (previous) return previous;
+    // Recheck the paid order inside this lock: cleanup can already have reconciled
+    // and removed the row while a retry was waiting for the lock.
+    if (eligible && !await eligible()) return null;
+    const activatedAt = now ?? Date.now();
+    const entry = extend(data, chatId, days, activatedAt);
+    return (entry.orderReceipts ||= {})[orderId] = { activatedAt, expiresAt: entry.expired };
+  });
+}
+function remove(chatId) {
+  return change(data => {
+    if (data[chatId]?.orderReceipts) throw new Error('Gunakan cleanup durable untuk order sewa.');
+    delete data[chatId];
+  });
+}
+function cleanupExpired(chatId, reconcileAndLeave) {
+  return change(async data => {
+    const entry = data[chatId];
+    if (!entry || !Number.isSafeInteger(entry.expired) || entry.expired > Date.now()) return false;
+    if (!await reconcileAndLeave(entry)) return false;
+    delete data[chatId];
+    return true;
+  });
 }
 
 async function get(chatId) {
@@ -85,4 +115,4 @@ function findPackage(id) {
   return PACKAGES.find(pkg => pkg.id === String(id || '').trim());
 }
 
-module.exports = { PACKAGES, MS_PER_DAY, load, save, add, remove, get, list, isActive, daysLeft, expired, expiringSoon, formatPrice, findPackage };
+module.exports = { PACKAGES, MS_PER_DAY, load, add, remove, activateOrder, activationReceipt, cleanupExpired, get, list, isActive, daysLeft, expired, expiringSoon, formatPrice, findPackage };

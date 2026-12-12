@@ -102,6 +102,7 @@ test('only explicit approver DM can issue and answer prompt using pinned PN/LID 
   await f.send('TRX-ABC01', viaAlias);
   await f.send('TRX-ABC01', { chat: f.other, quoted: quote(prompt) });
   assert.equal((await f.store.getOrder(order.id)).payment, 'review');
+  t.mock.method(f.sock, 'groupMetadata', async () => { throw Error('fixture group unavailable during approval'); });
   await f.send('TRX-ABC01', { ...viaAlias, quoted: quote(prompt) });
   const latest = await f.store.getOrder(order.id);
   assert.equal(latest.payment, 'verified');

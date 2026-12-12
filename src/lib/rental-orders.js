@@ -93,7 +93,8 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
     return change(async state => {
       const o = authorized(state, id, buyerJid);
       if (o.payment !== 'waiting_proof') fail('PROOF_LOCKED');
-      if (!o.proof && o.draftExpiresAt <= now) fail('DRAFT_EXPIRED');
+      const late = !o.proof && o.draftExpiresAt <= now;
+      if (late && (!o.proofPrompt || promptId !== o.proofPrompt)) fail('DRAFT_EXPIRED');
       if (promptId !== undefined && o.proofPrompt !== promptId) fail('STALE_PROMPT');
       if (o.proofSourceIds?.includes(sourceId)) return o;
       if ((o.proofSourceIds?.length || 0) >= 10) fail('PROOF_LIMIT');
@@ -103,6 +104,7 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
       await publishBytes(path.join(dir, handle), media, { exclusive: true });
       o.proof = { handle, mime, size: media.length, digest: hash(media), sourceId, at: now };
       (o.proofSourceIds ||= []).push(sourceId);
+      if (late) o.latePayment = true;
       return o;
     });
   }
@@ -147,6 +149,7 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
       if (o.payment === payment) return { order: o, changed: false };
       if (o.payment !== 'review') fail('ALREADY_DECIDED');
       if (payment === 'verified') {
+        if (o.latePayment) fail('MANUAL_LATE_PAYMENT');
         if (promptId !== undefined && o.reviewPrompt !== promptId) fail('STALE_PROMPT');
         const ref = typeof verifiedRef === 'string' ? verifiedRef.trim().toUpperCase() : '';
         if (!/^[A-Z0-9][A-Z0-9._/-]{3,95}$/.test(ref)) fail('INVALID_REFERENCE');

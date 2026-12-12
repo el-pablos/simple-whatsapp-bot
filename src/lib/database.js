@@ -36,6 +36,7 @@ class Database {
    * Save database with batch writing
    */
   save(dbName, data) {
+    if (dbName === 'sewa') throw new Error('Sewa harus lewat durable writer.');
     const filePath = this.getFilePath(dbName);
     cache.setJson(filePath, data);
   }

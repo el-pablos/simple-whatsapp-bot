@@ -15,7 +15,8 @@ function noticeCaption(order, prefix) {
     `Id: ${order.id}`, `Buyer: ${clean(order.buyerName)} · ${order.buyerJid}`,
     `Paket: ${product(order.kind)} · ${order.label}`,
     ...(order.groupJid ? [`Grup: ${order.groupName} (${order.groupJid})`] : []),
-    `Total: ${rupiah(order.price)} · ${clean(order.accountLabel, 'rekening order')}`, 'Status: menunggu verifikasi; cek mutasi, bukan hanya gambar.',
+    `Total: ${rupiah(order.price)} · ${clean(order.accountLabel, 'rekening order')}`,
+    order.latePayment ? 'Status: transfer terlambat; cek mutasi dan selesaikan manual.' : 'Status: menunggu verifikasi; cek mutasi, bukan hanya gambar.',
     `${prefix}acc ${order.id} atau ${prefix}tolak ${order.id}`].join('\n');
 }
 async function relay(sock, order, channel, destination, content) {
@@ -65,6 +66,7 @@ async function decide(sock, msg, args, decision) {
     if (result.changed) await text(sock, order.buyerJid, `Order ${id} ditolak. Hubungi approver di DM untuk tindak lanjut; refund tidak otomatis.`).catch(() => {});
     return text(sock, who.jid, `Order ${id} ditolak.`);
   }
+  if (order.latePayment) return text(sock, who.jid, `Order ${id}: transfer terlambat. Cek mutasi dan selesaikan manual, jangan approve ulang.`);
   const prompt = await text(sock, who.jid, `Order ${id} · ${rupiah(order.price)}. Cek nominal dan rekening order di mutasi. Kalau transfernya unik dan cocok, reply pesan ini dengan referensi dari mutasi. Kalau ragu, tahan manual.`);
   if (keyId(prompt?.key?.id)) await db.setPrompt(id, 'reviewPrompt', prompt.key.id, who.jid);
 }
@@ -97,16 +99,13 @@ async function handleReviewInput(sock, msg, onVerified) {
     const order = explicit ? await db.getOrder(caption[1]) : (await db.list()).find(o => o.proofPrompt === quoted && o.proofPromptChat === who.jid && sameBuyer(o, who.buyerIds));
     if (!order || !sameBuyer(order, who.buyerIds)) return false;
     if (order.payment !== 'waiting_proof') { await text(sock, who.jid, 'Bukti order ini sudah dikunci.'); return true; }
-    if (!order.proof && order.draftExpiresAt <= Date.now()) {
-      await text(sock, who.jid, `Order ${order.id} kedaluwarsa. Kalau sudah transfer, hubungi approver, jangan bayar ulang.`); return true;
-    }
     if (!order.proofPrompt || order.proofPromptChat !== who.jid || (quoted && order.proofPrompt !== quoted)) return false;
     if (order.proofSourceIds?.includes(msg.key.id)) return true;
     try {
       const bytes = await readProofMedia(media, type);
-      await db.recordProof({ id: order.id, buyerJid: order.buyerJid, media: bytes, mime: media.mimetype, sourceId: msg.key.id, promptId: order.proofPrompt });
+      const received = await db.recordProof({ id: order.id, buyerJid: order.buyerJid, media: bytes, mime: media.mimetype, sourceId: msg.key.id, promptId: order.proofPrompt });
       await db.collectProofs().catch(() => {});
-      await text(sock, who.jid, `Bukti bayar diterima. Tekan Konfirmasi Pembayaran atau ketik ${config.commandPrefix}konfirmasi ${order.id}.`);
+      await text(sock, who.jid, `Bukti bayar diterima.${received.latePayment ? ' Order kedaluwarsa, approver akan cek manual. Jangan bayar ulang.' : ''} Tekan Konfirmasi Pembayaran atau ketik ${config.commandPrefix}konfirmasi ${order.id}.`);
     } catch { await text(sock, who.jid, 'Bukti bayar tidak valid atau belum tersimpan. Kirim foto/file JPG, PNG, atau WebP (maksimal 5 MiB) lewat DM.'); }
     return true;
   }
@@ -144,4 +143,17 @@ async function noteReceipts(sock, updates) {
     }
   }
 }
-module.exports = { confirm, decide, handleReviewInput, recoverNotices, noteReceipts, relay, privateActor };
+async function orderCheck(sock, msg, args) {
+  const who = privateActor(sock, msg);
+  if (!who?.buyerIds.includes(approver(sock)) || args.length !== 1) return;
+  const o = await store(sock).getOrder(args[0]);
+  if (!o) return text(sock, who.jid, 'Order nggak ditemukan.');
+  const phase = s => s ? `${s.status}${s.deliveredAt ? ' (receipt penerima)' : ''}` : '-';
+  return text(sock, who.jid, `Order ${o.id} · ${product(o.kind)}
+Bayar: ${o.payment}${o.latePayment ? ' (transfer terlambat; manual)' : ''}
+Layanan: ${o.fulfillment}
+Notice: ${phase(o.notice)}
+Slip: ${phase(o.slip)}
+Cek mutasi dan DM penerima kalau pengiriman belum pasti. Jangan kirim ulang otomatis.`);
+}
+module.exports = { confirm, decide, orderCheck, handleReviewInput, recoverNotices, noteReceipts, relay, privateActor };

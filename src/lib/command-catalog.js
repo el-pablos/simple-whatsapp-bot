@@ -28,7 +28,7 @@ const CATEGORIES = [
   },
   {
     title: 'Admin',
-    commands: ['addtrigger', 'deltrigger', 'listtriggers', 'autoresponder', 'broadcast', 'performance', 'sewa', 'jadibot', 'konfirmasi', 'acc', 'tolak', 'sewaadd', 'sewalist']
+    commands: ['addtrigger', 'deltrigger', 'listtriggers', 'autoresponder', 'broadcast', 'performance', 'sewa', 'jadibot', 'konfirmasi', 'acc', 'tolak', 'ordercek', 'sewaadd', 'sewalist']
   },
   {
     title: 'RPG',

@@ -2,15 +2,17 @@ const config = require('../../../config');
 const sewa = require('../../lib/sewa');
 const theme = require('../../lib/biblical-theme');
 const { startCheckout } = require('../../lib/rental-chat');
+const { resumeSewa } = require('../../lib/rental-fulfillment');
 
 module.exports = {
   name: 'sewa',
   description: 'Lihat harga sewa bot atau cek status sewa grup',
-  usage: '.sewa | .sewa cek',
+  usage: '.sewa [ID grup] | .sewa cek | .sewa lanjut <ID order> (DM)',
   async execute(sock, msg, args) {
     const jid = msg.key.remoteJid;
     const sub = (args[0] || '').toLowerCase();
 
+    if (sub === 'lanjut' && args.length === 2) return resumeSewa(sock, msg, args[1]);
     if (sub === 'cek') {
       const entry = await sewa.get(jid);
       if (!entry || !sewa.isActive(entry)) {

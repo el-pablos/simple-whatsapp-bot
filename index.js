@@ -31,6 +31,7 @@ const groupActivity = require('./src/lib/group-activity');
 const sewa = require('./src/lib/sewa');
 const { handleRentalInput } = require('./src/lib/rental-chat');
 const { handleReviewInput, recoverNotices, noteReceipts } = require('./src/lib/rental-review');
+const { fulfillSewa, recoverSewa, leaveExpired } = require('./src/lib/rental-fulfillment');
 const { hasLinkedSession, pairingOptions, createPairingHandler } = require('./src/lib/pairing');
 const { createLimiter, createChatQueue } = require('./src/lib/concurrency');
 const { installSignalLogGuard } = require('./src/lib/signal-log-guard');
@@ -356,7 +357,7 @@ async function handleMessage(sock, msg, type) {
     performanceMonitor.recordMessage();
     connectionHealth.messageReceived();
 
-    if (await handleRentalInput(sock, msg) || await handleReviewInput(sock, msg)) return;
+    if (await handleRentalInput(sock, msg) || await handleReviewInput(sock, msg, fulfillSewa)) return;
     const body = getMessageText(msg.message);
     const sender = getSender(msg) || jid;
     const isCommand = body.startsWith(config.commandPrefix);
@@ -569,6 +570,7 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
       await commandLoader.preloadCommands(['help', 'menu', 'ping', 'points', 'coin']);
       await database.preload();
       await recoverNotices(sock).catch(() => console.warn('Rental: recovery notice belum berhasil.'));
+      await recoverSewa(sock).catch(() => console.warn('Rental: recovery sewa belum berhasil.'));
 
       performanceMonitor.start();
       connectionHealth.startMonitoring(sock);
@@ -587,12 +589,7 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
       // Cek sewa expired saat startup, leave grup yang udah lewat masa aktif.
       try {
         const expired = await sewa.expired();
-        for (const item of expired) {
-          console.log(`Sewa expired: ${item.jid}, bot leaving...`);
-          await sock.sendMessage(item.jid, { text: '⏳ Masa sewa grup ini udah habis. Bot akan keluar. Sewa lagi di .sewa ya!' }).catch(() => {});
-          await sock.groupLeave(item.jid).catch(() => {});
-          await sewa.remove(item.jid);
-        }
+        for (const item of expired) await leaveExpired(sock, item.jid).catch(() => console.warn('Sewa: cleanup ditahan; cek ulang saat reconnect.'));
         const soon = await sewa.expiringSoon();
         for (const item of soon) {
           const days = sewa.daysLeft(item);

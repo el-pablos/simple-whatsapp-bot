@@ -21,7 +21,7 @@ const apiManager = require('./src/lib/api-manager');
 const cache = require('./src/lib/cache');
 const performanceMonitor = require('./src/lib/performance-monitor');
 const connectionHealth = require('./src/lib/connection-health');
-const { getMessageText } = require('./src/lib/message');
+const { getMessageText, unwrapMessage } = require('./src/lib/message');
 const { getSender, mentionJid } = require('./src/lib/permissions');
 const { getDateParts } = require('./src/lib/time');
 const aliases = require('./src/lib/command-aliases');
@@ -361,7 +361,8 @@ async function handleMessage(sock, msg, type) {
     if (!config.tenant && (await handleRentalInput(sock, msg) || await handleReviewInput(sock, msg, rentalJadiBot.afterReview))) return;
     const body = getMessageText(msg.message);
     const sender = getSender(msg) || jid;
-    const isCommand = body.startsWith(config.commandPrefix);
+    // Unknown native-flow payloads still reach legacy passive handlers, never the command loader.
+    const isCommand = !unwrapMessage(msg.message)?.interactiveResponseMessage && body.startsWith(config.commandPrefix);
 
     if (!isCommand && jid.endsWith('@g.us')) {
       await groupActivity.record(msg, type).catch(error => {

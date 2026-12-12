@@ -47,8 +47,13 @@ async function leaveExpired(sock, jid) {
     const meta = await sock.groupMetadata(jid).catch(() => null);
     if (meta?.id !== jid || !Array.isArray(meta.participants)) return false;
     const bot = getBotJids(sock).map(privateJid).filter(Boolean);
-    if (!bot.length) return false;
-    if (!meta.participants.some(p => [p.id, p.jid, p.lid, p.phoneNumber].map(privateJid).some(id => bot.includes(id)))) return true;
+    if (!bot.length || !meta.participants.length) return false;
+    const participants = meta.participants.map(p => [p.id, p.jid, p.lid, p.phoneNumber].map(privateJid).filter(Boolean));
+    if (!participants.some(ids => ids.some(id => bot.includes(id)))) {
+      const namespaces = new Set(bot.map(id => id.split('@')[1]));
+      // No match across incomparable addressing modes is not proof of absence.
+      return participants.every(ids => ids.some(id => namespaces.has(id.split('@')[1])));
+    }
     await sock.sendMessage(jid, { text: '⏳ Masa sewa grup ini udah habis. Bot akan keluar. Sewa lagi di .sewa ya!' }).catch(() => {});
     try { await sock.groupLeave(jid); return true; }
     catch { return false; }
@@ -64,8 +69,12 @@ async function resumeSewa(sock, msg, id) {
   }
   if (current.payment !== 'verified') return text(sock, who.jid, `Order ${id} belum punya pembayaran terverifikasi. Kalau sudah transfer, hubungi approver; jangan bayar ulang.`);
   const o = await fulfillSewa(sock, current).catch(() => null);
-  return text(sock, who.jid, o?.fulfillment === 'active' ? `Order ${id}: sewa grup aktif.` :
-    o?.fulfillment === 'expired' ? `Order ${id}: masa aktif sudah habis.` :
+  if (o?.fulfillment === 'active') {
+    const allowed = await groupInfo(sock, o.groupJid, o.buyerIds);
+    return text(sock, who.jid, allowed ? `Order ${id}: sewa grup aktif.` :
+      `Order ${id}: masa sewa masih berjalan, tapi akses grup belum bisa diverifikasi. Cek akses grup yang sama; jangan bayar ulang.`);
+  }
+  return text(sock, who.jid, o?.fulfillment === 'expired' ? `Order ${id}: masa aktif sudah habis.` :
     `Order ${id}: pembayaran terverifikasi, aktivasi belum berhasil. Cek akses ke grup yang sama; jangan bayar ulang.`);
 }
 module.exports = { fulfillSewa, recoverSewa, leaveExpired, resumeSewa, sendSlip };

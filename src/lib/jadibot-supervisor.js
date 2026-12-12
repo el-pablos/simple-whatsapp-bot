@@ -27,6 +27,7 @@ function createSupervisor({ storage: db, dir, launch, sendCode, onActive, clock 
     if (slot.stopping) return;
     slot.stopping = true;
     clearTimeout(slot.boot);
+    if (slot.done) return;
     void send(slot, { type: 'stop' }).catch(() => {});
     slot.kill = setTimeout(() => { try { slot.child.kill('SIGKILL'); } catch {} }, 3500);
     slot.kill.unref();
@@ -41,6 +42,11 @@ function createSupervisor({ storage: db, dir, launch, sendCode, onActive, clock 
   }
   async function work(slot, message) {
     if (live.get(slot.tenant) !== slot || slot.stopping || message?.generation !== slot.generation) return;
+    if (['closed', 'failed'].includes(message.type)) {
+      await fail(slot, reasons.has(message.reason) ? message.reason : 'WORKER_FAILED');
+      return;
+    }
+    if (slot.done) return;
     const row = await db.getOrder(slot.id);
     if (stopped(row)) { end(slot); return; }
     if (row.expiresAt && row.expiresAt <= clock()) { await fail(slot, 'EXPIRED'); return; }
@@ -61,22 +67,25 @@ function createSupervisor({ storage: db, dir, launch, sendCode, onActive, clock 
         return;
       case 'serving': {
         if (slot.phase !== 'ready') return;
-        const at = row.activatedAt ?? clock(), until = row.expiresAt ?? (at + row.days * MS_PER_DAY);
-        const active = await db.markActive({ id: row.id, activationKey: row.id, activatedAt: at, expiresAt: until, now: clock() });
-        if (active.fulfillment !== 'active') { end(slot); return; }
+        const at = row.activatedAt ?? clock();
+        const until = row.expiresAt ?? (at + row.days * MS_PER_DAY);
+        const starting = await db.setTenantPhase(row.id, 'starting', null, clock());
+        if (starting?.fulfillment !== 'starting' || slot.done) { end(slot); return; }
+        slot.term = { activatedAt: at, expiresAt: until };
         slot.phase = 'enabling';
-        await send(slot, { type: 'enable', expiresAt: active.expiresAt });
+        await send(slot, { type: 'enable', expiresAt: until });
         return;
       }
-      case 'enabled':
-        if (slot.phase !== 'enabling' || row.fulfillment !== 'active') return;
+      case 'enabled': {
+        if (slot.phase !== 'enabling' || slot.done || row.fulfillment !== 'starting') return;
+        const active = await db.markActive({ id: row.id, activationKey: row.id, ...slot.term, now: clock() });
+        if (active.fulfillment !== 'active' || slot.done) { end(slot); return; }
         clearTimeout(slot.boot);
         slot.phase = 'online';
         attempts.delete(row.id);
-        if (row.slip?.status === 'queued') void Promise.resolve(onActive(row)).catch(() => {});
+        if (active.slip?.status === 'queued') void Promise.resolve(onActive(active)).catch(() => {});
         return;
-      case 'closed': case 'failed':
-        await fail(slot, reasons.has(message.reason) ? message.reason : 'WORKER_FAILED');
+      }
     }
   }
   async function startInner(id, { allowPairing = false, explicit = false } = {}) {
@@ -156,7 +165,10 @@ function createSupervisor({ storage: db, dir, launch, sendCode, onActive, clock 
         if (!stopped(row)) await db.setTenantPhase(row.id, 'expired', 'EXPIRED', clock());
         cancelRetry(row.id);
         for (const slot of live.values()) if (slot.id === row.id) end(slot);
-      } else if (restore && row.expiresAt && !retries.has(row.id)) await startInner(row.id);
+      } else if (restore && online(row.id)) {
+        // Main transport can reconnect without the tenant having to relink.
+        if (row.fulfillment === 'active' && row.slip?.status === 'queued') await onActive(row).catch(() => {});
+      } else if (restore && (row.expiresAt || row.fulfillment === 'starting') && !retries.has(row.id)) await startInner(row.id);
     }
   }
   function revoke(id) {

@@ -104,6 +104,20 @@ test('ambiguous groupLeave preserves record; later fresh membership proves leave
   assert.equal(attempts, 1);
 });
 
+test('cleanup retains the expired row when fresh metadata cannot relate LIDs to the main PN', async t => {
+  const f = await setup(t);
+  const prior = { expired: Date.now() - day, addedAt: Date.now() - 8 * day };
+  await f.seed('sewa', { [f.group]: prior });
+  let proven = false;
+  t.mock.method(f.sock, 'groupMetadata', async id => ({ id, announce: false, participants: [{ id: '1500007@lid', ...(proven && { jid: f.other }) }] }));
+  await f.event('connection.update', { connection: 'open' });
+  assert.deepEqual((await f.read('sewa'))[f.group], prior);
+  assert.equal(f.calls.filter(c => c[0] === 'groupLeave').length, 0);
+  proven = true;
+  await f.event('connection.update', { connection: 'open' });
+  assert.equal((await f.read('sewa'))[f.group], undefined);
+});
+
 test('cleanup re-reads expiry after another process renews the same group', async t => {
   const f = await setup(t);
   await f.seed('sewa', { [f.group]: { expired: Date.now() - day, addedAt: Date.now() - 8 * day } });

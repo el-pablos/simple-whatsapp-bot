@@ -5,6 +5,19 @@ const { runChild } = require('../../src/jadibot-worker-core');
 const forbidden = async (read, name) => {
   try { await read(name); return false; } catch (error) { return ['EACCES', 'ENOENT', 'EROFS'].includes(error.code); }
 };
+let held = false, deferred;
+const emit = process.emit;
+process.emit = function (event, msg, ...args) {
+  if (event !== 'message') return emit.call(this, event, msg, ...args);
+  if (msg?.type === 'fixture-hold-enable') { held = true; return true; }
+  if (msg?.type === 'fixture-release-enable') {
+    held = false;
+    if (deferred) { emit.call(this, event, ...deferred); deferred = null; }
+    return true;
+  }
+  if (held && msg?.type === 'enable') { deferred = [msg, ...args]; return true; }
+  return emit.call(this, event, msg, ...args);
+};
 runChild({
   version: async () => [2, 3000, 1],
   socket(options) {

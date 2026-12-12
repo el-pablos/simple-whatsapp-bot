@@ -7,7 +7,7 @@
 [![Node](https://img.shields.io/badge/node-%3E%3D20-3fb950?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Baileys](https://img.shields.io/badge/Baileys-6.7.24-58a6ff)](https://github.com/WhiskeySockets/Baileys)
 [![Tests](https://img.shields.io/badge/tests-node%20--test-3fb950)](tests)
-[![Commands](https://img.shields.io/badge/commands-138-8957e5)](#-referensi-command)
+[![Commands](https://img.shields.io/badge/commands-143-8957e5)](#-referensi-command)
 [![PM2](https://img.shields.io/badge/PM2-ready-f38020?logo=pm2&logoColor=white)](#-jalanin-di-produksi-dengan-pm2)
 [![License](https://img.shields.io/badge/license-MIT-8b949e)](#-kredit--lisensi)
 
@@ -563,6 +563,23 @@ Yang dites (semua beneran jalan, bukan tempelan):
 | `.points` / `.points top` | Poin gabungan chat & game |
 | `.count` / `.count top` | Jumlah pesan member (hitungan murni) |
 
+### Checkout Sewa & JadiBot
+
+**Default OFF.** `.sewa cek`, `.sewaadd`, `.sewalist`, dan `.groupid` tetap bisa dipakai seperti sebelumnya. Order yang sudah masuk bisa dipulihkan walau checkout baru ditutup.
+
+- `.sewa` mulai dari grup; di DM pakai `.sewa <ID grup>`. Paket tetap Rp5.000/7 hari, Rp10.000/30 hari, dan Rp20.000/60 hari. Akses buyer dan bot dicek sebelum detail transfer dan sebelum aktivasi.
+- `.jadibot` pakai Rp5.000/7 hari atau Rp20.000/30 hari di fixture; konfirmasi durasi bulanan dan kapasitas pilot sebelum dijual. Satu slot direservasi sebelum Payment Details dikirim. Draft kosong lepas setelah 24 jam; bukti/order yang sudah masuk tidak dibuang.
+- Lanjut di DM: pilih paket dan metode via tombol atau **reply** angka ke prompt yang benar. Balas Payment Details dengan JPG/PNG/WebP (foto atau dokumen, maks. 5 MiB) atau caption `.bukti <ID order>`. Setelah diterima, tekan Konfirmasi Pembayaran atau `.konfirmasi <ID order>`. Jangan kirim bukti, kode pairing, OTP, atau PIN ke grup.
+- Approver yang didaftarkan terpisah dari akun bot cek nominal, penerima dan referensi mutasi. DM `.acc <ID order>`, lalu reply prompt itu dengan referensi mutasi yang unik. Kalau identitas transaksi tidak pasti, jangan approve. `.tolak <ID order>` tidak memicu refund. Slip Moonveil Editoria `AKTIF` dikirim ke buyer setelah akses grup terpasang atau worker JadiBot benar-benar siap.
+
+**Recovery operator:** `.ordercek <ID order>` di DM approver menunjukkan pembayaran, layanan, relay notice/slip, dan receipt bila ada. `uncertain` berarti sistem tidak tahu hasil relay; cek DM penerima dan mutasi, **jangan auto-resend** atau approve ulang. Transfer terlambat ditahan untuk verifikasi dan penyelesaian manual. Kalau sudah `verified` tapi grup atau worker belum siap, perbaiki target **yang sama** lalu pakai `.sewa lanjut <ID>` (buyer/approver) atau `.jadibot lanjut <ID>` (buyer). Jangan minta bayar ulang atau pindahkan order. Approver bisa `.jadibot cabut <ID>` di DM untuk menghentikan bot buyer, tanpa refund otomatis. Buyer bisa melepas perangkat tertaut dari HP; masa aktif tidak reset saat re-link. Pesan dari nomor yang sedang menjadi bot (`fromMe`) tidak dijalankan sebagai command.
+
+**Runtime:** set GoPay, BCA, nama pemilik dan approver di env privat main, bukan `.env.example`, Git, fixture atau log. Jangan menyalin env atau order store ke bundle JadiBot. `sewa.json` tetap menyimpan expiry lama; jangan jalankan versi lama dan baru pada file yang sama. Checkout butuh Linux dan `flock` di filesystem lokal. Bukti dan order tersimpan di `.rental` privat; tetapkan retention dan perlindungan backup sebelum live. Commit Git bukan lokasi recovery data.
+
+**Gate JadiBot:** `JADIBOT_SANDBOX_ROOT` harus menunjuk bundle Linux root-owned berisi versi kode yang sama dengan main dan dependensi yang bersih, `/bin/node` dan shared libraries, `/state` kosong, dan konfigurasi DNS/TLS minimal yang disetujui. Jangan bind seluruh checkout atau host secrets. Launcher memakai mount read-only, chroot nonroot dan PID/IPC namespace dengan batas resource; saat belum siap jangan buka penjualan. Worker pilot memakai allowlist command, bukan salinan semua hak owner. Tes offline memakai Linux dengan namespace/chroot yang diizinkan dan WA/CDN sintetik. Validasi bundle, jaringan, pairing, tombol dan slip dari HP penerima masih UAT terpisah.
+
+**Rollback:** tutup checkout baru dulu. Backup/reconcile `sewa.json`, order, bukti, dan state tenant secara privat; jangan hapus order atau receipt referensi. Drain worker terpengaruh sebelum rollback ke versi yang belum bisa mensupervisi tenant, lalu cek order `verified` yang tertahan secara manual. Jangan menyalakan dua proses untuk sesi WA yang sama.
+
 ### Lain-lain
 | Command | Fungsi |
 |---|---|
@@ -656,7 +673,7 @@ Cek `pm2 logs`. Kalau `Logged out`, itu bukan crash — itu sinyal harus scan QR
 |---|---|
 | Berkas sumber | Lihat `git ls-files "*.js"` |
 | Modul JS di `src/lib` | 33 |
-| Command dengan metadata aktif | 138, di luar alias |
+| Command dengan metadata aktif | 143, di luar alias |
 | File database yang dikonfigurasi | 14 |
 | Tes otomatis | Jalankan `npm test` untuk hasil revisi yang dipakai. |
 | Dependensi runtime | 13 |

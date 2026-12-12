@@ -41,6 +41,7 @@ function getMessageText(message) {
     content.buttonsResponseMessage?.selectedButtonId ||
     content.listResponseMessage?.singleSelectReply?.selectedRowId ||
     content.templateButtonReplyMessage?.selectedId ||
+    content.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson ||
     ''
   );
 }

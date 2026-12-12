@@ -1,7 +1,7 @@
-const { proto } = require('@whiskeysockets/baileys');
+const { proto, generateMessageIDV2 } = require('@whiskeysockets/baileys');
 const { privateJid, getBotJids } = require('./permissions');
 const { actor, approver, store, text, keyId, action } = require('./rental-chat');
-const { ORDER_ID, sameBuyer } = require('./rental-orders');
+const { ORDER_ID, sameBuyer, proofPromptFor } = require('./rental-orders');
 const { clean, rupiah, product } = require('./rental-copy');
 const { ownProof, readProofMedia } = require('./rental-proof');
 const config = require('../../config');
@@ -21,10 +21,11 @@ function noticeCaption(order, prefix) {
 }
 async function relay(sock, order, channel, destination, content) {
   const db = store(sock);
-  if (!await db.claimSend(order.id, channel, destination)) return (await db.getOrder(order.id))?.[channel]?.status;
+  const messageId = generateMessageIDV2(sock.user?.id);
+  if (!await db.claimSend(order.id, channel, destination, messageId)) return (await db.getOrder(order.id))?.[channel]?.status;
   let id;
   try {
-    const sent = await sock.sendMessage(destination, content);
+    const sent = await sock.sendMessage(destination, content, { messageId });
     if (privateJid(sent?.key?.remoteJid) === destination) id = sent.key.id;
   } catch { /* Transport may have accepted the message. Never guess it's safe to resend. */ }
   return (await db.finishSend(order.id, channel, id))?.status;
@@ -82,8 +83,8 @@ async function handleReviewInput(sock, msg, onVerified) {
   if (!who || !keyId(msg.key.id)) return false;
   const button = action(msg.message);
   if (button?.id.endsWith(':confirm')) {
-    const o = (await store(sock).list()).find(row => row.confirmButton?.key === button.id && row.confirmButton.chat === who.jid &&
-      (!button.quoted || button.quoted === row.confirmButton.messageId) && sameBuyer(row, who.buyerIds));
+    const o = (await store(sock).list()).find(row => sameBuyer(row, who.buyerIds) && row.proofPrompts?.some(p =>
+      p.chat === who.jid && p.confirm?.key === button.id && (!button.quoted || button.quoted === p.confirm.messageId)));
     if (!o) return false;
     await confirm(sock, msg, o.id);
     return true;
@@ -96,14 +97,15 @@ async function handleReviewInput(sock, msg, onVerified) {
     const quoted = quotedHere(media.contextInfo, who, sock);
     if (!explicit && !quoted) return false;
     const db = store(sock);
-    const order = explicit ? await db.getOrder(caption[1]) : (await db.list()).find(o => o.proofPrompt === quoted && o.proofPromptChat === who.jid && sameBuyer(o, who.buyerIds));
+    const order = explicit ? await db.getOrder(caption[1]) : (await db.list()).find(o => proofPromptFor(o, who.jid, quoted) && sameBuyer(o, who.buyerIds));
     if (!order || !sameBuyer(order, who.buyerIds)) return false;
     if (order.payment !== 'waiting_proof') { await text(sock, who.jid, 'Bukti order ini sudah dikunci.'); return true; }
-    if (!order.proofPrompt || order.proofPromptChat !== who.jid || (quoted && order.proofPrompt !== quoted)) return false;
+    const promptId = proofPromptFor(order, who.jid, quoted);
+    if (!promptId) return false;
     if (order.proofSourceIds?.includes(msg.key.id)) return true;
     try {
       const bytes = await readProofMedia(media, type);
-      const received = await db.recordProof({ id: order.id, buyerJid: order.buyerJid, media: bytes, mime: media.mimetype, sourceId: msg.key.id, promptId: order.proofPrompt });
+      const received = await db.recordProof({ id: order.id, buyerJid: order.buyerJid, media: bytes, mime: media.mimetype, sourceId: msg.key.id, promptId, promptChat: who.jid });
       await db.collectProofs().catch(() => {});
       await text(sock, who.jid, `Bukti bayar diterima.${received.latePayment ? ' Order kedaluwarsa, approver akan cek manual. Jangan bayar ulang.' : ''} Tekan Konfirmasi Pembayaran atau ketik ${config.commandPrefix}konfirmasi ${order.id}.`);
     } catch { await text(sock, who.jid, 'Bukti bayar tidak valid atau belum tersimpan. Kirim foto/file JPG, PNG, atau WebP (maksimal 5 MiB) lewat DM.'); }

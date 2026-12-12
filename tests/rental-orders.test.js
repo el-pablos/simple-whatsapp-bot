@@ -79,6 +79,16 @@ test('review cannot be overridden, and verified refs are one-use per account, ev
   assert.equal((await review(f.order, c.id, 'TRX-0001')).order.payment, 'verified');
 });
 
+test('a mismatched alias does not open a second payable checkout for the same known phone', async t => {
+  const { order, input } = await fixture(t);
+  const phone = alice;
+  const first = await order.createOrder({ ...input, kind: 'jadibot', packageId: '01', buyerIds: [phone, '1500061@lid'] });
+  await assert.rejects(order.createOrder({ ...input, kind: 'jadibot', packageId: '02', buyerIds: [phone, '1500062@lid'] }),
+    { code: 'IDENTITY_CONFLICT' });
+  assert.deepEqual((await order.list()).map(x => x.id), [first.id]);
+  assert.equal((await order.getOrder(first.id)).price, 5000);
+});
+
 test('JadiBot reservation happens before payment details; only empty drafts release at TTL', async t => {
   const f = await fixture(t, 1);
   const input = { ...f.input, kind: 'jadibot', groupJid: undefined, packageId: '02' };

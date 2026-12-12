@@ -1,12 +1,12 @@
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
-const { generateWAMessageFromContent, proto } = require('@whiskeysockets/baileys');
+const { generateWAMessageFromContent, generateMessageIDV2, proto } = require('@whiskeysockets/baileys');
 const config = require('../../config');
 const database = require('./database');
 const sewa = require('./sewa');
 const { privateJid, getBotJids } = require('./permissions');
 const { unwrapMessage } = require('./message');
-const { createOrders, PACKAGES, GROUP_ID, hash, sameBuyer } = require('./rental-orders');
+const { createOrders, PACKAGES, GROUP_ID, hash, sameBuyer, proofPromptFor } = require('./rental-orders');
 const { banner, clean, details, wib } = require('./rental-copy');
 
 const menus = new Map();
@@ -51,16 +51,18 @@ async function groupInfo(sock, group, buyerIds) {
   } catch { return null; }
 }
 const text = (sock, chat, value) => sock.sendMessage(chat, { text: value, linkPreview: null });
-async function buttons(sock, chat, caption, actions) {
-  const message = await text(sock, chat, caption); // Fallback stays usable even if native buttons aren't rendered.
-  if (typeof sock.relayMessage !== 'function' || !actions.length) return { textId: keyId(message?.key?.id), buttonId: null };
+function buttonCard(sock, chat, actions) {
+  if (typeof sock.relayMessage !== 'function' || !actions.length) return null;
   try {
-    const out = generateWAMessageFromContent(chat, proto.Message.fromObject({ viewOnceMessage: { message: { interactiveMessage: {
+    return generateWAMessageFromContent(chat, proto.Message.fromObject({ viewOnceMessage: { message: { interactiveMessage: {
       body: { text: 'Pilih untuk lanjut' }, nativeFlowMessage: { buttons: actions.map(([name, id]) => ({ name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: name, id }) })) }
     } } } }), { userJid: sock.user.id });
-    await sock.relayMessage(chat, out.message, { messageId: out.key.id });
-    return { textId: keyId(message?.key?.id), buttonId: out.key.id };
-  } catch { return { textId: keyId(message?.key?.id), buttonId: null }; }
+  } catch { return null; }
+}
+async function relayCard(sock, chat, card) {
+  if (!card) return;
+  try { await sock.relayMessage(chat, card.message, { messageId: card.key.id }); }
+  catch { /* Text fallback remains usable; don't resend an ambiguous button. */ }
 }
 function action(message) {
   const m = unwrapMessage(message)?.interactiveResponseMessage;
@@ -82,19 +84,26 @@ function menu(jid) {
 async function showMenu(sock, who, context, caption, options) {
   const nonce = randomBytes(12).toString('hex');
   const fallback = `\nBalas ${options.map(([id]) => id).join(' / ')} dengan reply ke pesan ini.`;
-  const result = await buttons(sock, who.jid, caption + fallback, options.map(([id, label]) => [label, `mv:${nonce}:${id}`]));
+  const card = buttonCard(sock, who.jid, options.map(([id, label]) => [label, `mv:${nonce}:${id}`]));
+  const sent = await text(sock, who.jid, caption + fallback);
   for (const [k, x] of menus) if (x.expiresAt <= Date.now()) menus.delete(k);
   if (menus.size >= 512) menus.delete(menus.keys().next().value);
-  menus.set(menuKey(who.jid), { ...context, nonce, options, ...result, expiresAt: Date.now() + WINDOW });
+  menus.set(menuKey(who.jid), { ...context, nonce, options, textId: keyId(sent?.key?.id), buttonId: card?.key.id, expiresAt: Date.now() + WINDOW });
+  await relayCard(sock, who.jid, card);
 }
 async function paymentDetails(sock, who, o) {
   const account = accounts().find(a => a.key === o.accountId);
   if (!account) return text(sock, who.jid, `Order ${o.id}: rekening order perlu dicek approver. Jangan transfer ulang.`);
   const key = `mv:${randomBytes(12).toString('hex')}:confirm`;
-  const sent = await buttons(sock, who.jid, details(o, account, config.commandPrefix), [['Konfirmasi Pembayaran', key]]);
-  const db = store(sock);
-  if (sent.textId) await db.setPrompt(o.id, 'proofPrompt', sent.textId, who.jid);
-  if (sent.buttonId) await db.setConfirm(o.id, key, sent.buttonId, who.jid);
+  const promptId = generateMessageIDV2(sock.user?.id);
+  const card = buttonCard(sock, who.jid, [['Konfirmasi Pembayaran', key]]);
+  // A prompt or button can arrive even when relay throws.
+  const pending = await store(sock).setPrompt(o.id, 'proofPrompt', promptId, who.jid, {
+    buyerIds: who.buyerIds, confirm: card ? { key, messageId: card.key.id } : undefined
+  });
+  if (pending?.payment !== 'waiting_proof' || !proofPromptFor(pending, who.jid, promptId)) return;
+  await sock.sendMessage(who.jid, { text: details(o, account, config.commandPrefix), linkPreview: null }, { messageId: promptId });
+  await relayCard(sock, who.jid, card);
 }
 async function orderStatus(sock, who, o) {
   if (o.payment === 'waiting_proof' && !o.proof && o.draftExpiresAt > Date.now() && enabled(sock, o.kind)) {
@@ -160,7 +169,7 @@ async function handleRentalInput(sock, msg) {
   const who = actor(msg.key);
   if (!who || who.group || !keyId(msg.key.id)) return false;
   const c = menu(who.jid);
-  if (!c || !enabled(sock, c.kind) || !c.buyerIds.some(id => who.buyerIds.includes(id))) return false;
+  if (!c || !enabled(sock, c.kind) || !sameBuyer(c, who.buyerIds)) return false;
   const button = action(msg.message);
   const raw = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
   const quoted = msg.message.extendedTextMessage?.contextInfo?.stanzaId;
@@ -193,9 +202,9 @@ async function handleRentalInput(sock, msg) {
       packageId: c.stage === 'account' ? c.packageId : input, accountId: account.key, accountLabel: account.label });
     await orderStatus(sock, who, o);
   } catch (e) {
-    const messages = { CAPACITY_FULL: 'Slot JadiBot lagi penuh. Jangan transfer dulu.', GROUP_CHECKOUT_PENDING: 'Grup ini punya checkout yang belum selesai. Jangan transfer dulu.', ALREADY_ACTIVE: 'JadiBot kamu sudah aktif.' };
+    const messages = { CAPACITY_FULL: 'Slot JadiBot lagi penuh. Jangan transfer dulu.', GROUP_CHECKOUT_PENDING: 'Grup ini punya checkout yang belum selesai. Jangan transfer dulu.', ALREADY_ACTIVE: 'Nomor ini sudah punya langganan JadiBot.', IDENTITY_CONFLICT: 'Identitas order belum cocok. Hubungi approver, jangan transfer dulu.' };
     await text(sock, who.jid, messages[e.code] || 'Checkout belum bisa diproses. Buka ulang status sebelum transfer.');
   }
   return true;
 }
-module.exports = { actor, keyId, approver, enabled, groupInfo, store, text, buttons, action, startCheckout, handleRentalInput };
+module.exports = { actor, keyId, approver, enabled, groupInfo, store, text, action, startCheckout, handleRentalInput };

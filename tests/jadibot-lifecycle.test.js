@@ -79,12 +79,32 @@ test('foreign identity is denied; LID-only never opens a worker without trusted 
   assert.deepEqual(f.events, []);
 });
 
+test('worker logout racing exit keeps the terminal reason and never schedules a reconnect', async t => {
+  const f = await make(t), o = await f.paid();
+  await f.supervisor.start(o.id, { allowPairing: true });
+  const [child] = f.children;
+  await f.emit(child, 'ready', { phoneJid: buyer });
+  await f.emit(child, 'serving');
+  await f.emit(child, 'enabled');
+  child.emit('message', { type: 'closed', generation: child.ctx.generation, reason: 'LOGGED_OUT' });
+  child.kill();
+  await f.supervisor.idle();
+  const stored = await f.db.getOrder(o.id);
+  assert.equal(stored.serviceReason, 'LOGGED_OUT');
+  assert.equal(stored.fulfillment, 'needs_retry');
+  assert.equal(stored.expiresAt, now + 7 * day);
+  await f.supervisor.recover();
+  assert.equal(f.children.length, 1);
+  assert.equal(await f.supervisor.start(o.id), 'MANUAL_RETRY');
+});
+
 test('logout/relink retains expiry; revocation and expiry stop their worker without reconnect', async t => {
   const f = await make(t), a = await f.paid(), b = await f.paid(second, 'TEST-TRX-002');
   await f.supervisor.start(a.id, { allowPairing: true });
   const first = f.children[0];
   await f.emit(first, 'ready', { phoneJid: buyer });
   await f.emit(first, 'serving');
+  await f.emit(first, 'enabled');
   await f.emit(first, 'closed', { reason: 'LOGGED_OUT' });
   first.kill();
   await f.supervisor.idle();
@@ -96,6 +116,7 @@ test('logout/relink retains expiry; revocation and expiry stop their worker with
   await f.supervisor.retry(a.id, [buyer], buyer);
   await f.emit(f.children.at(-1), 'ready', { phoneJid: buyer });
   await f.emit(f.children.at(-1), 'serving');
+  await f.emit(f.children.at(-1), 'enabled');
   assert.equal((await f.db.getOrder(a.id)).expiresAt, now + 7 * day);
   await f.supervisor.start(b.id, { allowPairing: true });
   await f.emit(f.children.at(-1), 'ready', { phoneJid: second });

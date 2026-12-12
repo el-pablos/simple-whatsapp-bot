@@ -65,7 +65,7 @@ module.exports = async function fixture(t, { seed: initialSeed = 287129793, now 
     } },
     async sendMessage(jid, body, options) {
       sent.push({ jid, ...body, options });
-      return { key: { remoteJid: jid, id: `reply-${sent.length}`, fromMe: true } };
+      return { key: { remoteJid: jid, id: options?.messageId || `reply-${sent.length}`, fromMe: true } };
     },
     async groupMetadata(jid) {
       return { id: jid, subject: 'Fixture Hub', owner, announce: false, participants: [

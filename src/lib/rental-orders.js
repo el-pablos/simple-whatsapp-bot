@@ -23,7 +23,11 @@ const fail = code => { throw Object.assign(new Error(code), { code }); };
 const openAt = (o, now) => o.payment === 'review' ||
   (o.payment === 'verified' && !['active', 'expired', 'revoked'].includes(o.fulfillment) && (!o.expiresAt || o.expiresAt > now)) ||
   (o.payment === 'waiting_proof' && (o.proof || o.draftExpiresAt > now));
-const sameBuyer = (o, ids) => o.buyerIds.some(id => ids.includes(id));
+const namespace = jid => jid.slice(jid.indexOf('@'));
+const overlapsBuyer = (o, ids) => o.buyerIds.some(id => ids.includes(id));
+const sameBuyer = (o, ids) => overlapsBuyer(o, ids) &&
+  ids.every(id => o.buyerIds.every(known => known === id || namespace(known) !== namespace(id)));
+const proofPromptFor = (o, chat, id) => o.proofPrompts?.findLast(p => p.chat === chat && (!id || p.id === id))?.id;
 const authorized = (state, id, buyerJid) => {
   const o = state.orders[id];
   if (!o || !sameBuyer(o, [buyerJid])) fail('ORDER_NOT_FOUND');
@@ -75,11 +79,15 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
         (kind === 'sewa' && !GROUP_ID.test(groupJid))) fail('INVALID_ORDER');
     return change(state => {
       const all = Object.values(state.orders);
-      const own = all.find(o => openAt(o, now) && sameBuyer(o, buyerIds));
-      if (own) return own;
+      const existing = all.filter(o => overlapsBuyer(o, buyerIds));
+      const own = existing.find(o => openAt(o, now));
+      if (own) {
+        if (!sameBuyer(own, buyerIds)) fail('IDENTITY_CONFLICT');
+        return own;
+      }
       if (kind === 'sewa' && all.some(o => o.groupJid === groupJid && openAt(o, now))) fail('GROUP_CHECKOUT_PENDING');
       if (kind === 'jadibot') {
-        if (all.some(o => o.kind === kind && sameBuyer(o, buyerIds) && o.fulfillment === 'active' && o.expiresAt > now)) fail('ALREADY_ACTIVE');
+        if (existing.some(o => o.kind === kind && o.fulfillment === 'active' && o.expiresAt > now)) fail('ALREADY_ACTIVE');
         if (all.filter(o => o.kind === kind && (openAt(o, now) || (o.fulfillment === 'active' && o.expiresAt > now))).length >= capacity) fail('CAPACITY_FULL');
       }
       let id;
@@ -89,13 +97,14 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
         accountId, accountLabel, createdAt: now, draftExpiresAt: now + MS_PER_DAY, payment: 'waiting_proof', fulfillment: 'idle' };
     });
   }
-  async function recordProof({ id, buyerJid, media, mime, sourceId, promptId, now = Date.now() }) {
+  async function recordProof({ id, buyerJid, media, mime, sourceId, promptId, promptChat, now = Date.now() }) {
     return change(async state => {
       const o = authorized(state, id, buyerJid);
       if (o.payment !== 'waiting_proof') fail('PROOF_LOCKED');
       const late = !o.proof && o.draftExpiresAt <= now;
-      if (late && (!o.proofPrompt || promptId !== o.proofPrompt)) fail('DRAFT_EXPIRED');
-      if (promptId !== undefined && o.proofPrompt !== promptId) fail('STALE_PROMPT');
+      const bound = promptId && proofPromptFor(o, promptChat, promptId);
+      if (late && !bound) fail('DRAFT_EXPIRED');
+      if (promptId !== undefined && !bound) fail('STALE_PROMPT');
       if (o.proofSourceIds?.includes(sourceId)) return o;
       if ((o.proofSourceIds?.length || 0) >= 10) fail('PROOF_LIMIT');
       if (!Buffer.isBuffer(media) || !media.length || media.length > MAX_PROOF || !IMAGE_TYPES.includes(mime) ||
@@ -164,7 +173,7 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
     });
   }
   function setTenantPhase(id, phase, reason, now = Date.now()) {
-    if (!['needs_retry', 'expired', 'revoked'].includes(phase)) fail('INVALID_PHASE');
+    if (!['starting', 'needs_retry', 'expired', 'revoked'].includes(phase)) fail('INVALID_PHASE');
     return change(state => {
       const o = ORDER_ID.test(id) && state.orders[id];
       if (o?.kind !== 'jadibot' || o.payment !== 'verified') return null;
@@ -172,7 +181,8 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
       const due = o.expiresAt && o.expiresAt <= now;
       if (phase === 'expired' && !due) return o;
       o.fulfillment = phase === 'revoked' ? 'revoked' : due ? 'expired' : phase;
-      o.serviceReason = reason;
+      if (reason) o.serviceReason = reason;
+      else delete o.serviceReason;
       return o;
     });
   }
@@ -183,7 +193,7 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
       if (o?.kind !== 'jadibot' || o.payment !== 'verified' || !sameBuyer(o, buyerIds)) fail('ORDER_NOT_FOUND');
       const known = o.buyerIds.find(jid => jid.endsWith('@s.whatsapp.net'));
       if (known && known !== phoneJid) fail('IDENTITY_REQUIRED');
-      if (Object.values(state.orders).some(row => row.id !== id && row.kind === 'jadibot' && sameBuyer(row, buyerIds) &&
+      if (Object.values(state.orders).some(row => row.id !== id && row.kind === 'jadibot' && overlapsBuyer(row, buyerIds) &&
           (openAt(row, now) || (row.fulfillment === 'active' && row.expiresAt > now)))) fail('IDENTITY_CONFLICT');
       if (!known) o.buyerIds.push(phoneJid);
       return o;
@@ -208,32 +218,32 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
       return o;
     });
   }
-  function setPrompt(id, field, messageId, chat) {
-    if (!['proofPrompt', 'reviewPrompt'].includes(field) || typeof messageId !== 'string' || !messageId || messageId.length > 128) fail('INVALID_PROMPT');
+  function setPrompt(id, field, messageId, chat, { confirm, buyerIds = [chat] } = {}) {
+    if (!['proofPrompt', 'reviewPrompt'].includes(field) || typeof messageId !== 'string' || !messageId || messageId.length > 128 || !chat || privateJid(chat) !== chat) fail('INVALID_PROMPT');
     return change(state => {
       const o = ORDER_ID.test(id) && state.orders[id];
       if (o && o.payment === (field === 'proofPrompt' ? 'waiting_proof' : 'review')) {
-        o[field] = messageId;
-        if (chat) o[`${field}Chat`] = chat;
+        if (field === 'proofPrompt') {
+          if (!buyerIds.includes(chat) || !sameBuyer(o, buyerIds)) fail('ORDER_NOT_FOUND');
+          o.buyerIds = [...new Set([...o.buyerIds, ...buyerIds])];
+          // shortcut: keep eight prompts for failed redisplays; extend if older replies need recovery.
+          o.proofPrompts = [...(o.proofPrompts || []), { id: messageId, chat, confirm }].slice(-8);
+        } else {
+          o.reviewPrompt = messageId;
+          o.reviewPromptChat = chat;
+        }
       }
       return o;
     });
   }
-  function setConfirm(id, key, messageId, chat) {
-    return change(state => {
-      const o = ORDER_ID.test(id) && state.orders[id];
-      if (o?.payment === 'waiting_proof' && o.proofPromptChat === chat) o.confirmButton = { key, messageId, chat };
-      return o;
-    });
-  }
-  function claimSend(id, channel, jid) {
+  function claimSend(id, channel, jid, messageId) {
     if (!['notice', 'slip'].includes(channel) || jid !== privateJid(jid)) fail('INVALID_SEND');
     return change(state => {
       const o = ORDER_ID.test(id) && state.orders[id];
       if (!o || o[channel]?.status !== 'queued' ||
           (channel === 'notice' && (o.payment !== 'review' || jid !== approved)) ||
           (channel === 'slip' && (o.fulfillment !== 'active' || o.expiresAt <= Date.now() || jid !== o.buyerJid))) return null;
-      o[channel] = { status: 'sending', jid };
+      o[channel] = { status: 'sending', jid, messageId };
       return o;
     });
   }
@@ -242,7 +252,7 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
     return change(state => {
       const send = ORDER_ID.test(id) && state.orders[id]?.[channel];
       if (!['sending', 'uncertain'].includes(send?.status)) return null;
-      send.status = typeof messageId === 'string' && messageId.length > 0 && messageId.length <= 128 ? 'relayed' : 'uncertain';
+      send.status = typeof messageId === 'string' && messageId.length > 0 && messageId.length <= 128 && (!send.messageId || send.messageId === messageId) ? 'relayed' : 'uncertain';
       if (send.status === 'relayed') send.messageId = messageId;
       return send;
     });
@@ -258,12 +268,12 @@ function createOrders({ dir, capacity = 0, approverJid } = {}) {
     return change(state => {
       for (const o of Object.values(state.orders)) for (const channel of ['notice', 'slip']) {
         const send = o[channel];
-        if (send?.status === 'relayed' && send.jid === jid && send.messageId === messageId) send.deliveredAt ??= now;
+        if (['sending', 'uncertain', 'relayed'].includes(send?.status) && send.jid === jid && send.messageId === messageId) send.deliveredAt ??= now;
       }
     });
   }
   return { list, getOrder, findOpen, createOrder, recordProof, readProof, collectProofs, confirmOrder,
-    reviewOrder, markActive, setTenantPhase, bindBuyerPhone, setPrompt, setConfirm, claimSend, finishSend, recoverSends, noteDelivery };
+    reviewOrder, markActive, setTenantPhase, bindBuyerPhone, setPrompt, claimSend, finishSend, recoverSends, noteDelivery };
 }
 
-module.exports = { createOrders, PACKAGES, ORDER_ID, GROUP_ID, MAX_PROOF, IMAGE_TYPES, privateDir, hash, fail, sameBuyer };
+module.exports = { createOrders, PACKAGES, ORDER_ID, GROUP_ID, MAX_PROOF, IMAGE_TYPES, privateDir, hash, fail, sameBuyer, proofPromptFor };

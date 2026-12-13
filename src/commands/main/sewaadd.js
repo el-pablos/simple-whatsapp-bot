@@ -37,25 +37,34 @@ module.exports = {
 
     const applied = await sewa.addManual(groupId, pkg.days, msg.key);
     if (!applied) return sock.sendMessage(jid, { text: 'Perintah ini sudah diproses. Durasi tidak ditambah lagi.' }, { quoted: msg });
-    const days = sewa.daysLeft(applied);
-    const banner = [
-      theme.banner(),
-      '',
-      theme.section('Sewa Aktif'),
-      theme.entry('', `📦 Paket — ${pkg.label}`),
-      theme.entry('', `⏳ Berakhir — ${days} hari lagi (${new Date(applied.expired).toLocaleDateString('id-ID', { timeZone: config.timezone })})`),
-      theme.entry('', `🤖 Bot — ${config.botName}`),
-      theme.sectionClose(),
-      '',
-      '_Terima kasih telah menyewa. Semoga grupmu makin ramai._',
-      '',
-      theme.footer()
-    ].join('\n');
+    // Build banner text after durable commit; invalid timezone must not lose the banner.
+    let banner;
+    try {
+      const days = sewa.daysLeft(applied);
+      banner = [
+        theme.banner(),
+        '',
+        theme.section('Sewa Aktif'),
+        theme.entry('', `📦 Paket — ${pkg.label}`),
+        theme.entry('', `⏳ Berakhir — ${days} hari lagi (${new Date(applied.expired).toLocaleDateString('id-ID', { timeZone: config.timezone })})`),
+        theme.entry('', `🤖 Bot — ${config.botName}`),
+        theme.sectionClose(),
+        '',
+        '_Terima kasih telah menyewa. Semoga grupmu makin ramai._',
+        '',
+        theme.footer()
+      ].join('\n');
+    } catch {
+      // shortcut: invalid timezone config degrades the date line, not the whole banner.
+      banner = `${theme.banner()}\n\n*Sewa Aktif*\n📦 Paket — ${pkg.label}\n🤖 Bot — ${config.botName}\n\n${theme.footer()}\n`;
+    }
     // Best effort after durable commit; a replay never attempts the banner again.
-    await Promise.all([
+    // Origin reply is not blocked indefinitely by group or DM delivery.
+    const ops = [
       sock.sendMessage(groupId, { text: banner }).catch(() => {}),
       notifyInvoice(sock, groupId, applied.id).catch(() => {})
-    ]);
+    ];
+    await Promise.race([Promise.all(ops), new Promise(resolve => setTimeout(resolve, 5000))]);
     return sock.sendMessage(jid, { text: `✅ Sewa aktif: paket ${pkg.label}.` }, { quoted: msg });
   }
 };

@@ -9,6 +9,8 @@ const { sameBuyer, ORDER_ID } = require('./rental-orders');
 const { privateJid } = require('./permissions');
 
 let main;
+let readiness = null;
+const READINESS_TTL = 5 * 60000;
 async function bind(sock, override) {
   if (config.tenant) return;
   const dir = path.join(database.basePath, '.rental');
@@ -43,8 +45,19 @@ async function stop() {
 }
 async function canSell(sock) {
   if (main?.sock !== sock || typeof main.launch.check !== 'function') return false;
-  try { await main.launch.check(); return true; }
-  catch { return false; }
+  const sha = process.env.MOONVEIL_RELEASE_SHA || '';
+  const root = main.launch.root || '';
+  if (readiness?.sha === sha && readiness?.root === root && readiness.at > Date.now() - READINESS_TTL && readiness.result) return true;
+  try {
+    await main.launch.check();
+    // shortcut: bootCheck is optional on launchers without a real jail; structural check still applies.
+    if (typeof main.launch.bootCheck === 'function') {
+      const ok = await main.launch.bootCheck();
+      if (!ok) throw new Error('Boot health check gagal.');
+    }
+    readiness = { sha, root, at: Date.now(), result: true };
+    return true;
+  } catch { readiness = null; return false; }
 }
 async function afterReview(sock, order) {
   if (order.kind === 'sewa') return fulfillSewa(sock, order);

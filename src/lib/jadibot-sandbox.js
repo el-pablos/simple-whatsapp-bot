@@ -27,7 +27,9 @@ function createLauncher(root) {
     if (process.platform !== 'linux' || process.getuid() !== 0 || await fs.realpath(root) !== root) throw new Error('Batas OS JadiBot tidak siap.');
     for (let parent = path.dirname(root); parent !== '/'; parent = path.dirname(parent)) await controlled(parent, true, true);
     for (const entry of ['', 'app', 'app/src', 'app/node_modules', 'bin', 'state']) await controlled(path.join(root, entry), true);
-    for (const entry of ['app/index.js', 'app/config.js', 'app/src/jadibot-worker.js', 'bin/node']) await controlled(path.join(root, entry), false);
+    for (const entry of ['app/index.js', 'app/config.js', 'app/src/jadibot-worker.js']) await controlled(path.join(root, entry), false);
+    const nodeStat = await fs.lstat(path.join(root, 'bin/node'));
+    if (!nodeStat.isFile() || nodeStat.uid !== 0 || (nodeStat.mode & 0o022) || !(nodeStat.mode & 0o111)) throw new Error('bin/node tidak executable atau tidak privat.');
     if ((await fs.readdir(path.join(root, 'state'))).length) throw new Error('Mount point JadiBot bukan kosong.');
     // Explicit deny-list is a second guard, not a replacement for staging from a clean tree.
     for (const entry of ['app/.env', 'app/.git', 'app/.rental', 'app/session', 'app/sewa.json', 'app/uploads', 'app/logs', 'proc', 'sys']) {

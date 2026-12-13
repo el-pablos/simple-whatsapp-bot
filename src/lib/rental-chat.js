@@ -107,6 +107,9 @@ async function paymentDetails(sock, who, o) {
 }
 async function orderStatus(sock, who, o) {
   if (o.payment === 'waiting_proof' && !o.proof && o.draftExpiresAt > Date.now() && enabled(sock, o.kind)) {
+    if (o.kind === 'jadibot' && !who.phoneJid) {
+      return text(sock, who.jid, `Order ${o.id}: chat dari akun WhatsApp yang punya nomor telepon untuk lihat instruksi bayar.`);
+    }
     if (o.kind === 'jadibot' && !await require('./rental-jadibot').canSell(sock)) {
       return text(sock, who.jid, `Order ${o.id}: worker belum tersedia. Jangan transfer dulu.`);
     }
@@ -155,6 +158,10 @@ async function startCheckout(sock, msg, { kind, groupJid } = {}) {
   const orders = store(sock);
   const pending = await orders.findOpen(who.buyerIds);
   if (pending) { await orderStatus(sock, who, pending); return true; }
+  if (kind === 'jadibot' && !who.phoneJid) {
+    await text(sock, who.jid, 'Chat JadiBot dari akun WhatsApp yang punya nomor telepon. Nomor LID belum bisa diverifikasi untuk pairing.');
+    return true;
+  }
   if (kind === 'jadibot' && !await require('./rental-jadibot').canSell(sock)) {
     await text(sock, who.jid, 'Checkout JadiBot belum dibuka. Worker belum siap.');
     return true;
@@ -184,6 +191,10 @@ async function handleRentalInput(sock, msg) {
     }
     if (c.kind === 'sewa' && sewa.isActive(await sewa.get(c.groupJid))) {
       await text(sock, who.jid, 'Sewa grup sudah aktif. Cek status sebelum bayar.');
+      return true;
+    }
+    if (c.kind === 'jadibot' && !who.phoneJid) {
+      await text(sock, who.jid, 'Chat JadiBot dari akun WhatsApp yang punya nomor telepon. Nomor LID belum bisa diverifikasi untuk pairing.');
       return true;
     }
     if (c.kind === 'jadibot' && !await require('./rental-jadibot').canSell(sock)) {

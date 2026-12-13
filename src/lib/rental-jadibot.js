@@ -50,7 +50,6 @@ async function canSell(sock) {
   if (readiness?.sha === sha && readiness?.root === root && readiness.at > Date.now() - READINESS_TTL && readiness.result) return true;
   try {
     await main.launch.check();
-    // shortcut: bootCheck is optional on launchers without a real jail; structural check still applies.
     if (typeof main.launch.bootCheck === 'function') {
       const ok = await main.launch.bootCheck();
       if (!ok) throw new Error('Boot health check gagal.');

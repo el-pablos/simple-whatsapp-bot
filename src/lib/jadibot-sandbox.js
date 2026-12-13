@@ -1,5 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const os = require('node:os');
+const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 
 const UID = 65534;
@@ -56,6 +58,41 @@ function createLauncher(root) {
     });
   }
   launch.check = check;
+  launch.root = root;
+  // Spawn a dummy worker in the jail to verify the bundle actually boots nonroot.
+  // Any IPC message proves the worker process started; a crash before IPC means the jail is broken.
+  launch.bootCheck = async function bootCheck(timeout = 20000) {
+    try { await check(); } catch { return false; }
+    const dummyHash = crypto.randomBytes(32).toString('hex');
+    const generation = crypto.randomBytes(16).toString('hex');
+    const tmpBase = path.join(os.tmpdir(), `jadibot-bootcheck-${dummyHash.slice(0, 16)}`);
+    const dummyDir = path.join(tmpBase, dummyHash);
+    await fs.mkdir(dummyDir, { recursive: true, mode: 0o700 });
+    await fs.chown(dummyDir, UID, UID);
+    const lockFile = path.join(tmpBase, '.lock');
+    const handle = await fs.open(lockFile, 'wx', 0o600);
+    await fs.chown(lockFile, UID, UID);
+    const ctx = { dir: dummyDir };
+    let settled = false, child;
+    const cleanup = async () => {
+      if (settled) return; settled = true;
+      try { child?.kill('SIGKILL'); } catch {}
+      try { await handle.close(); } catch {}
+      try { await fs.rm(tmpBase, { recursive: true, force: true }); } catch {}
+    };
+    try {
+      child = await launch(ctx, handle.fd);
+    } catch { await cleanup(); return false; }
+    let resolved = false;
+    return new Promise(resolve => {
+      const timer = setTimeout(() => { if (!resolved) { resolved = true; void cleanup(); resolve(false); } }, timeout);
+      timer.unref();
+      child.once('message', () => { if (resolved) return; resolved = true; clearTimeout(timer); void cleanup(); resolve(true); });
+      child.once('exit', () => { if (resolved) return; resolved = true; clearTimeout(timer); void cleanup(); resolve(false); });
+      child.once('error', () => { if (resolved) return; resolved = true; clearTimeout(timer); void cleanup(); resolve(false); });
+      child.send({ type: 'start', generation, phoneJid: '1234567890@s.whatsapp.net', allowPairing: false }, () => {});
+    });
+  };
   return launch;
 }
 module.exports = { createLauncher };

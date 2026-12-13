@@ -78,9 +78,9 @@ test('fresh process committed entitlement before markActive; reconnect recovers 
 
 test('boot relays a durably activated checkout invoice when the buyer has left, without releasing their slip', async t => {
   const f = await setup(t);
-  const beforeAdmins = config.sewaInvoiceAdmins;
-  config.sewaInvoiceAdmins = [`${f.group}=${f.admin}`];
-  t.after(() => { config.sewaInvoiceAdmins = beforeAdmins; });
+  const previous = { sewaBillingOwnerJid: config.sewaBillingOwnerJid, sewaInvoiceAdmins: config.sewaInvoiceAdmins };
+  Object.assign(config, { sewaBillingOwnerJid: f.owner, sewaInvoiceAdmins: [`${f.group}=${f.admin}`] });
+  t.after(() => Object.assign(config, previous));
   const o = await verified(f);
   const start = Date.now();
   const crash = sewaProgram.replace('console.log(JSON.stringify(x));process.exit(0)', "process.kill(process.pid, 'SIGKILL')");

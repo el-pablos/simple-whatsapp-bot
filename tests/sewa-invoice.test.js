@@ -11,13 +11,14 @@ const day = 86400000;
 const target = '120363000000000071@g.us';
 const otherTarget = '120363000000000072@g.us';
 const invoices = messages => messages.filter(m => m.text?.startsWith('Invoice Aktivasi Sewa\n'));
+const banners = messages => messages.filter(m => m.text?.includes('*Sewa Aktif*'));
 const isInvoice = body => invoices([body]).length === 1;
 const recipients = row => Object.fromEntries(Object.entries(row.recipients).map(([jid, entry]) => [jid, entry.status]));
 const records = row => Object.values(row.activationInvoices || {});
-function approveAdmins(t, ...entries) {
-  const previous = config.sewaInvoiceAdmins;
-  config.sewaInvoiceAdmins = entries;
-  t.after(() => { config.sewaInvoiceAdmins = previous; });
+function setBilling(t, owner, ...admins) {
+  const previous = { sewaBillingOwnerJid: config.sewaBillingOwnerJid, sewaInvoiceAdmins: config.sewaInvoiceAdmins };
+  Object.assign(config, { sewaBillingOwnerJid: owner, sewaInvoiceAdmins: admins });
+  t.after(() => Object.assign(config, previous));
 }
 const add = (f, id, group = target, pkg = '7') => f.send(`.sewaadd ${group} ${pkg}`, { sender: f.owner, id });
 
@@ -30,42 +31,84 @@ function targetMetadata(f) {
   ] };
 }
 
-test('manual invoice follows the target group, current approved roles and committed expiry, never the source chat', async t => {
+test('cross-chat activation sends the legacy banner only to the target and invoices only to billing and approved admins', async t => {
   const f = await fixture(t);
-  approveAdmins(t, `${target}=8001@lid`, `${target}=8002@lid`, `${target}=${f.member}`, `${f.group}=${f.other}`);
-  const queries = [];
-  t.mock.method(f.sock, 'groupMetadata', async jid => { queries.push(jid); return targetMetadata(f); });
+  const billing = '106@s.whatsapp.net';
+  config.ownerNumber = '107';
+  config.ownerJids.push(f.other);
+  f.sock.user.lid = '8000:2@lid';
+  setBilling(t, billing, `${target}=8003@lid`, `${target}=8002@lid`, `${target}=${f.member}`,
+    `${f.group}=${f.other}`, `${target}=${f.bot}`, `${target}=8000@lid`);
+  const queries = [], beforeSend = [];
+  t.mock.method(f.sock, 'groupMetadata', async jid => {
+    queries.push(jid);
+    const meta = targetMetadata(f);
+    meta.participants[0].lid = '8000@lid';
+    meta.participants.push({ id: '8003@lid', phoneNumber: billing, admin: 'superadmin' });
+    return meta;
+  });
   const send = f.sock.sendMessage;
   t.mock.method(f.sock, 'sendMessage', async (jid, body, options) => {
-    if (isInvoice(body)) {
-      const row = (await f.read('sewa'))[target];
-      assert.equal(row.expired, Date.now() + 7 * day);
-      assert.equal(records(row)[0].recipients[jid].status, 'uncertain');
-      assert.equal(options?.quoted, undefined);
-    }
+    if (isInvoice(body) || banners([body]).length) beforeSend.push({ jid, state: await f.read('sewa') });
     return send.call(f.sock, jid, body, options);
   });
-  const out = await f.send(`.sewaadd ${target} 7`, { sender: f.owner, id: 'target-command', mentions: [f.group] });
+  const event = f.envelope(`.sewaadd ${target} 7`, { sender: f.owner, id: 'target-command', mentions: [f.group] });
+  const out = await f.batch(event);
   const delivered = invoices(out);
   assert.deepEqual(queries, [target]);
-  assert.deepEqual(delivered.map(m => m.jid).sort(), [f.owner, f.admin].sort());
-  assert.ok(out.every(m => m.jid !== target), 'no unsolicited announcement to target group');
-  assert.ok(out.filter(m => m.jid === f.group).every(m => !m.text.includes(target) && !m.text.includes('MV-ACT-')));
+  assert.deepEqual(delivered.map(m => m.jid).sort(), [billing, f.admin].sort());
+  const golden = await fs.readFile(path.join(__dirname, 'fixtures/sewa-active-banner.txt'), 'utf8');
+  assert.deepEqual(banners(out), [{ jid: target, text: golden, options: undefined }]);
+  assert.deepEqual(out.filter(m => m.jid === target), banners(out));
+  assert.deepEqual(out.filter(m => m.jid === f.group).map(m => m.text), ['✅ Sewa aktif: paket 7 hari.']);
+  assert.equal(out.length, 4);
+  assert.deepEqual(beforeSend.map(m => m.jid).sort(), [target, billing, f.admin].sort());
+  for (const { jid, state } of beforeSend) {
+    assert.deepEqual(Object.keys(state), [target]);
+    assert.equal(state[target].expired, Date.now() + 7 * day);
+    assert.equal(records(state[target]).length, 1);
+    if (jid !== target) assert.equal(records(state[target])[0].recipients[jid].status, 'uncertain');
+  }
+  for (const m of delivered) assert.equal(m.options?.quoted, undefined);
   for (const m of delivered) {
     assert.match(m.text, /^Invoice Aktivasi Sewa\nRef: MV-ACT-[A-F0-9]{32}\nGrup: Grup Target Uji\nPaket: 7 hari\nAktif: 19 Juni 2025 pukul 08\.00\.00 WIB\nBerakhir: 26 Juni 2025 pukul 08\.00\.00 WIB\nStatus: AKTIF — Aktivasi manual$/);
     assert.equal(m.image, undefined);
     assert.equal(m.linkPreview, null);
     assert.doesNotMatch(m.text, /rekening|transfer|buyer|terverifikasi|Rp/i);
   }
-  const [row] = records((await f.read('sewa'))[target]);
-  assert.deepEqual(recipients(row), { [f.owner]: 'relayed', [f.admin]: 'relayed', [f.member]: 'held' });
+  const state = await f.read('sewa');
+  const [row] = records(state[target]);
+  assert.deepEqual(recipients(row), { [billing]: 'relayed', [f.admin]: 'relayed', [f.member]: 'held' });
+  assert.deepEqual((await f.batch(event)).map(m => [m.jid, m.text]),
+    [[f.group, 'Perintah ini sudah diproses. Durasi tidak ditambah lagi.']]);
+  await f.event('connection.update', { connection: 'open' });
+  assert.equal(banners(f.sent).length, 1);
+  assert.equal(invoices(f.sent).length, 2);
+  assert.deepEqual(await f.read('sewa'), state);
+});
+
+test('an empty, invalid or self billing destination never falls back to the command owners or bot', async t => {
+  const f = await fixture(t);
+  f.sock.user.lid = '8000:2@lid';
+  setBilling(t, '', `${target}=${f.admin}`, `${target}=${f.bot}`, `${target}=8000@lid`);
+  t.mock.method(f.sock, 'groupMetadata', async () => {
+    const meta = targetMetadata(f);
+    meta.participants[0].lid = '8000@lid';
+    return meta;
+  });
+  for (const jid of ['', target, f.bot, '8000@lid']) {
+    config.sewaBillingOwnerJid = jid;
+    assert.deepEqual(invoices(await add(f, `billing-${jid}`)).map(m => m.jid), [f.admin]);
+    const latest = records((await f.read('sewa'))[target]).at(-1);
+    assert.deepEqual(recipients(latest), { [f.admin]: 'relayed' });
+  }
 });
 
 test('a unique authenticated bot LID is enough for membership, but not an unbound or conflicting identity', async t => {
   const f = await fixture(t);
   const lid = '8090@lid';
   f.sock.user.lid = '8090:2@lid';
-  approveAdmins(t, `${target}=8002@lid`, `${target}=8888@lid`);
+  setBilling(t, f.owner, `${target}=8002@lid`, `${target}=8888@lid`);
   let mode = 'valid';
   t.mock.method(f.sock, 'groupMetadata', async () => {
     const meta = targetMetadata(f);
@@ -88,7 +131,7 @@ test('a unique authenticated bot LID is enough for membership, but not an unboun
 
 test('missing, wrong-target or conflicting metadata holds unverified recipients; roles are fetched again on renewal', async t => {
   const f = await fixture(t);
-  approveAdmins(t, `${target}=8002@lid`, `${target}=8888@lid`);
+  setBilling(t, f.owner, `${target}=8002@lid`, `${target}=8888@lid`);
   let mode = 'missing';
   const queries = [];
   t.mock.method(f.sock, 'groupMetadata', async jid => {
@@ -120,37 +163,47 @@ test('missing, wrong-target or conflicting metadata holds unverified recipients;
 
 test('manual replay cannot renew twice, change target, or resend, even after an expired row is removed', async t => {
   const f = await fixture(t);
+  setBilling(t, f.owner);
   t.mock.method(f.sock, 'groupMetadata', async () => targetMetadata(f));
   const original = f.envelope(`.sewaadd ${target} 7`, { sender: f.owner, id: 'same-command' });
   await f.batch(original, original);
   const inserted = (await f.read('sewa'))[target];
   assert.equal(inserted.expired, Date.now() + 7 * day);
   assert.equal(invoices(f.sent).length, 1);
-  assert.equal(invoices(await add(f, 'same-command', otherTarget, '30')).length, 0);
+  assert.deepEqual(banners(f.sent).map(m => m.jid), [target]);
+  const movedReplay = await add(f, 'same-command', otherTarget, '30');
+  assert.equal(invoices(movedReplay).length, 0);
+  assert.equal(banners(movedReplay).length, 0);
   assert.equal((await f.read('sewa'))[otherTarget], undefined);
-  const [renewed] = invoices(await add(f, 'new-command', target, '30'));
+  const renewal = await add(f, 'new-command', target, '30');
+  const [renewed] = invoices(renewal);
   assert.ok(renewed);
+  assert.deepEqual(banners(renewal).map(m => m.jid), [target]);
+  assert.match(banners(renewal)[0].text, /📦 Paket — 30 hari\n.*⏳ Berakhir — 37 hari lagi/);
   assert.notEqual(renewed.text.split('\n')[1], invoices(f.sent)[0].text.split('\n')[1]);
   const before = (await f.read('sewa'))[target];
   assert.equal(before.expired, inserted.expired + 30 * day);
   f.time(before.expired + 1);
   assert.equal(await sewa.cleanupExpired(target, async () => true), true);
   assert.equal((await f.read('sewa'))[target], undefined);
-  assert.equal(invoices(await add(f, 'same-command')).length, 0);
+  const archivedReplay = await add(f, 'same-command');
+  assert.equal(invoices(archivedReplay).length, 0);
+  assert.equal(banners(archivedReplay).length, 0);
   assert.equal((await f.read('sewa'))[target], undefined);
   const archived = path.join(f.dir, '.rental', 'sewa-invoice-history.json');
   assert.equal((await fs.stat(archived)).mode & 0o777, 0o600);
   assert.deepEqual(JSON.parse(await fs.readFile(archived, 'utf8')), before.activationInvoices);
 });
 
-test('an ambiguous throw or mismatched relay id never repeats a DM and does not undo an active lease', async t => {
+test('ambiguous banner and invoice sends do not undo activation or replay either message', async t => {
   const f = await fixture(t);
-  approveAdmins(t, `${target}=${f.admin}`);
+  setBilling(t, f.owner, `${target}=${f.admin}`);
   t.mock.method(f.sock, 'groupMetadata', async () => targetMetadata(f));
   const orig = f.sock.sendMessage;
   const attempts = [];
   t.mock.method(f.sock, 'sendMessage', async (jid, body, options) => {
     const delivered = await orig.call(f.sock, jid, body, options);
+    if (banners([body]).length) throw Error('fixture: group banner result ambiguous');
     if (!isInvoice(body)) return delivered;
     attempts.push(jid);
     if (jid === f.admin) throw Error('fixture: failed after sending');
@@ -164,12 +217,13 @@ test('an ambiguous throw or mismatched relay id never repeats a DM and does not 
   await f.event('connection.update', { connection: 'open' });
   await add(f, 'ambiguous');
   assert.deepEqual(attempts.sort(), [f.owner, f.admin].sort());
+  assert.deepEqual(banners(f.sent).map(m => m.jid), [target]);
   assert.deepEqual((await f.read('sewa'))[target], row);
 });
 
 test('boot retries only an unclaimed invoice, using current target roles and without another renewal', async t => {
   const f = await fixture(t);
-  approveAdmins(t, `${target}=${f.admin}`);
+  setBilling(t, f.owner, `${target}=${f.admin}`);
   let admin = true;
   t.mock.method(f.sock, 'groupMetadata', async jid => {
     assert.equal(jid, target);
@@ -215,11 +269,13 @@ test('invalid event key, unauthorized manual command or failed durable publish c
   assert.deepEqual(await f.read('sewa'), {});
   assert.equal(invoices(f.sent).length, 0);
   assert.ok(f.sent.every(m => !/Sewa aktif:/.test(m.text || '')));
+  assert.equal(banners(f.sent).length, 0);
 });
 
 test('checkout invoice follows durable activation and shares neither buyer slip nor payment details with admins', async t => {
   const f = await setup(t);
-  approveAdmins(t, `${target}=${f.admin}`, `${f.group}=${f.other}`);
+  const billing = '106@s.whatsapp.net';
+  setBilling(t, billing, `${target}=${f.admin}`, `${f.group}=${f.other}`);
   const origMeta = f.sock.groupMetadata;
   t.mock.method(f.sock, 'groupMetadata', async jid => jid === target ? targetMetadata(f) : origMeta.call(f.sock, jid));
   const { order, payment } = await checkout(f, 'sewa', f.member, target);
@@ -245,7 +301,8 @@ test('checkout invoice follows durable activation and shares neither buyer slip 
   await f.send('REF-PRIVATE-0001', { chat: f.owner, quoted: quote(prompt) });
   await f.send(`.sewa lanjut ${order.id}`, { chat: f.member });
   const sent = invoices(f.sent);
-  assert.deepEqual(sent.map(x => x.jid).sort(), [f.owner, f.admin].sort());
+  assert.deepEqual(sent.map(x => x.jid).sort(), [billing, f.admin].sort());
+  assert.equal(banners(f.sent).length, 0);
   for (const m of sent) {
     assert.match(m.text, /Status: AKTIF$/);
     assert.doesNotMatch(m.text, new RegExp(`REF-PRIVATE|${order.id}|${f.member}|12025550114|rekening|transfer|Nama Fixture|buyer`, 'i'));
@@ -258,5 +315,5 @@ test('checkout invoice follows durable activation and shares neither buyer slip 
   assert.equal(slip[0].text, golden.replace('Fio', '-').replace('MV-JB-000000000001', order.id)
     .replace('JadiBot · 1 minggu', 'Sewa Bot · 7 hari').replace('12 Desember 2026 pukul 11.29.25 WIB', '19 Juni 2025 pukul 08.00.00 WIB'));
   assert.equal((await f.read('sewa'))[target].expired, Date.now() + 7 * day);
-  assert.deepEqual(recipients(records((await f.read('sewa'))[target])[0]), { [f.owner]: 'relayed', [f.admin]: 'relayed' });
+  assert.deepEqual(recipients(records((await f.read('sewa'))[target])[0]), { [billing]: 'relayed', [f.admin]: 'relayed' });
 });

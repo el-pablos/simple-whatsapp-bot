@@ -65,7 +65,7 @@ function addManual(chatId, days, key) {
     const now = Date.now();
     const entry = extend(data, chatId, days, now);
     queueInvoice(entry, id, chatId, 'manual', days, now);
-    return { id };
+    return { id, expired: entry.expired };
   });
 }
 

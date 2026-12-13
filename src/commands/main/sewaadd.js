@@ -1,4 +1,6 @@
+const config = require('../../../config');
 const sewa = require('../../lib/sewa');
+const theme = require('../../lib/biblical-theme');
 const { isOwner } = require('../../lib/permissions');
 const { getContextInfo } = require('../../lib/message');
 const { GROUP_ID } = require('../../lib/rental-orders');
@@ -35,7 +37,25 @@ module.exports = {
 
     const applied = await sewa.addManual(groupId, pkg.days, msg.key);
     if (!applied) return sock.sendMessage(jid, { text: 'Perintah ini sudah diproses. Durasi tidak ditambah lagi.' }, { quoted: msg });
-    await notifyInvoice(sock, groupId, applied.id).catch(() => {});
+    const days = sewa.daysLeft(applied);
+    const banner = [
+      theme.banner(),
+      '',
+      theme.section('Sewa Aktif'),
+      theme.entry('', `📦 Paket — ${pkg.label}`),
+      theme.entry('', `⏳ Berakhir — ${days} hari lagi (${new Date(applied.expired).toLocaleDateString('id-ID', { timeZone: config.timezone })})`),
+      theme.entry('', `🤖 Bot — ${config.botName}`),
+      theme.sectionClose(),
+      '',
+      '_Terima kasih telah menyewa. Semoga grupmu makin ramai._',
+      '',
+      theme.footer()
+    ].join('\n');
+    // Best effort after durable commit; a replay never attempts the banner again.
+    await Promise.all([
+      sock.sendMessage(groupId, { text: banner }).catch(() => {}),
+      notifyInvoice(sock, groupId, applied.id).catch(() => {})
+    ]);
     return sock.sendMessage(jid, { text: `✅ Sewa aktif: paket ${pkg.label}.` }, { quoted: msg });
   }
 };

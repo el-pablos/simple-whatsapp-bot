@@ -16,7 +16,7 @@ async function bounded(op) {
 }
 
 function resolveRecipients(sock, group, meta) {
-  const owners = new Set([config.ownerNumber && `${config.ownerNumber}@s.whatsapp.net`, ...config.ownerJids].map(privateJid).filter(Boolean));
+  const billingOwner = privateJid(config.sewaBillingOwnerJid);
   const admins = new Set((config.sewaInvoiceAdmins || []).flatMap(entry => {
     const [target, raw, extra] = entry.split('=');
     const jid = privateJid(raw);
@@ -38,12 +38,12 @@ function resolveRecipients(sock, group, meta) {
   // Membership can be established by the socket's LID alone. DMs still need a verified PN.
   const ready = botRows.length === 1 && unique(bot) && coherent(bots);
   const recipients = {};
-  for (const jid of new Set([...owners, ...admins])) {
+  for (const jid of new Set([billingOwner, ...admins].filter(Boolean))) {
     if (own.includes(jid) || (ready && bots.includes(jid))) continue;
     const [row] = matches(jid);
     const verified = ready && row?.phone && unique(row);
-    // An explicit owner PN does not need a group role. Admins and LID aliases need fresh metadata.
-    const allowed = ready && (verified ? owners.has(jid) || (admins.has(jid) && admin(row.role)) : !row && owners.has(jid) && pn(jid));
+    // An explicit billing PN does not need a group role. Admins and LID aliases need fresh metadata.
+    const allowed = ready && (verified ? jid === billingOwner || (admins.has(jid) && admin(row.role)) : !row && jid === billingOwner && pn(jid));
     const dm = verified ? row.phone : jid;
     if (allowed) recipients[dm] = { status: 'uncertain', messageId: generateMessageIDV2(sock.user?.id) };
     else recipients[dm] ??= { status: 'held' };

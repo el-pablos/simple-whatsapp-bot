@@ -61,6 +61,7 @@ test('canSell caches readiness and does not re-check within TTL', async t => {
   let checks = 0;
   const launchTenant = Object.assign(() => assert.fail('should not launch'), {
     check: async () => { checks++; },
+    bootCheck: async () => true,
     root: '/tmp/mock-bundle'
   });
   const f = await setup(t, { launchTenant });
@@ -69,6 +70,54 @@ test('canSell caches readiness and does not re-check within TTL', async t => {
   const firstChecks = checks;
   assert.equal(await jadibot.canSell(f.sock), true); // cached
   assert.equal(checks, firstChecks); // no new check
+  jadibot.detach(f.sock);
+  jadibot.stop();
+});
+
+// P1 #2: bootCheck must actually spawn a worker in the jail and verify it boots.
+test('bootCheck passes with a valid jail bundle and returns true', async t => {
+  if (process.getuid() !== 0) return;
+  const { bundle } = require('./support/jadibot-jail');
+  const { createLauncher } = require('../src/lib/jadibot-sandbox');
+  const { root } = await bundle(t);
+  const launch = createLauncher(root);
+  const ok = await launch.bootCheck(30000);
+  assert.equal(ok, true, 'bootCheck should pass with a valid bundle');
+});
+
+test('bootCheck fails when bin/node is non-executable', async t => {
+  if (process.getuid() !== 0) return;
+  const { createLauncher } = require('../src/lib/jadibot-sandbox');
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'jadibot-broken-'));
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }));
+  for (const dir of ['', 'app', 'app/src', 'app/node_modules', 'bin', 'state']) {
+    await fs.mkdir(path.join(tmp, dir), { recursive: true });
+    await fs.chown(path.join(tmp, dir), 0, 0);
+  }
+  for (const file of ['app/index.js', 'app/config.js', 'app/src/jadibot-worker.js']) {
+    await fs.writeFile(path.join(tmp, file), '');
+    await fs.chown(path.join(tmp, file), 0, 0);
+  }
+  await fs.writeFile(path.join(tmp, 'bin/node'), '');
+  await fs.chown(path.join(tmp, 'bin/node'), 0, 0);
+  for (let p = path.dirname(tmp); p !== '/'; p = path.dirname(p)) {
+    try { await fs.chown(p, 0, 0); } catch {}
+  }
+  const launch = createLauncher(tmp);
+  const ok = await launch.bootCheck(10000);
+  assert.equal(ok, false, 'bootCheck should fail with non-executable bin/node');
+});
+
+test('canSell rejects checkout when bootCheck fails', async t => {
+  const jadibot = require('../src/lib/rental-jadibot');
+  const launchTenant = Object.assign(() => assert.fail('should not launch'), {
+    check: async () => {},
+    bootCheck: async () => false,
+    root: '/tmp/broken-bundle'
+  });
+  const f = await setup(t, { launchTenant });
+  await jadibot.bind(f.sock, launchTenant);
+  assert.equal(await jadibot.canSell(f.sock), false, 'canSell should reject when bootCheck fails');
   jadibot.detach(f.sock);
   jadibot.stop();
 });

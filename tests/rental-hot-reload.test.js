@@ -41,7 +41,7 @@ test('a real watcher reload with cached pre-checkout config preserves the Sewa m
 
   const sent = [];
   const sock = { user: { id: '12025550122@s.whatsapp.net' }, async sendMessage(jid, payload) { sent.push({ jid, ...payload }); } };
-  const msg = { key: { remoteJid: group, participant: owner } };
+  const msg = { key: { remoteJid: group, participant: owner, id: 'fixture-hot-reload' } };
   await current.execute(sock, msg, []);
   assert.deepEqual(sent.map(x => x.jid), [group]);
   assert.match(sent[0].text, /Cara sewa:/);

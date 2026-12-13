@@ -76,6 +76,56 @@ test('fresh process committed entitlement before markActive; reconnect recovers 
   assert.equal(slips[0].jid, f.member);
 });
 
+test('boot relays a durably activated checkout invoice when the buyer has left, without releasing their slip', async t => {
+  const f = await setup(t);
+  const previous = { sewaBillingOwnerJid: config.sewaBillingOwnerJid, sewaInvoiceAdmins: config.sewaInvoiceAdmins };
+  Object.assign(config, { sewaBillingOwnerJid: f.owner, sewaInvoiceAdmins: [`${f.group}=${f.admin}`] });
+  t.after(() => Object.assign(config, previous));
+  const o = await verified(f);
+  const start = Date.now();
+  const crash = sewaProgram.replace('console.log(JSON.stringify(x));process.exit(0)', "process.kill(process.pid, 'SIGKILL')");
+  await assert.rejects(run(process.execPath, ['-e', crash, f.dir, 'activateOrder', JSON.stringify([f.group, {
+    orderId: o.id, days: o.days, now: start, invoice: true
+  }])], { cwd: path.join(__dirname, '..') }), { signal: 'SIGKILL' });
+  const term = { activatedAt: start, expiresAt: start + 7 * day };
+  const pending = (await f.read('sewa'))[f.group];
+  assert.deepEqual(pending.orderReceipts[o.id], term);
+  assert.equal(pending.activationInvoices[o.id].recipients, null);
+  const original = f.sock.groupMetadata;
+  let present = false;
+  t.mock.method(f.sock, 'groupMetadata', async jid => {
+    const m = await original.call(f.sock, jid);
+    if (!present) m.participants = m.participants.filter(p => p.id !== f.member);
+    return m;
+  });
+  const invoices = () => f.sent.filter(m => m.text?.startsWith('Invoice Aktivasi Sewa\n'));
+  const slips = () => f.sent.filter(m => m.text?.includes('𝗣𝗔𝗬𝗠𝗘𝗡𝗧  𝗦𝗟𝗜𝗣'));
+  // An invoice draft by itself, or one with a different expiry than the receipt, is not activation evidence.
+  for (const orderReceipts of [{}, { [o.id]: { ...term, expiresAt: term.expiresAt + 1 } }]) {
+    await f.seed('sewa', { [f.group]: { ...pending, orderReceipts } });
+    await f.event('connection.update', { connection: 'open' });
+    assert.equal(invoices().length, 0);
+    assert.equal((await f.read('sewa'))[f.group].activationInvoices[o.id].recipients, null);
+  }
+  await f.seed('sewa', { [f.group]: pending });
+  await f.event('connection.update', { connection: 'open' });
+  await f.event('connection.update', { connection: 'open' });
+  assert.deepEqual(invoices().map(m => m.jid).sort(), [f.owner, f.admin].sort());
+  assert.ok(invoices().every(m => m.text.includes(pending.activationInvoices[o.id].ref) && m.text.endsWith('Status: AKTIF')));
+  assert.equal(slips().length, 0);
+  assert.equal((await f.store.getOrder(o.id)).fulfillment, 'needs_retry');
+  const active = (await f.read('sewa'))[f.group];
+  assert.deepEqual(active.orderReceipts[o.id], term);
+  assert.equal(active.expired, term.expiresAt);
+  assert.deepEqual(Object.values(active.activationInvoices[o.id].recipients).map(x => x.status), ['relayed', 'relayed']);
+  present = true;
+  await f.event('connection.update', { connection: 'open' });
+  assert.equal((await f.store.getOrder(o.id)).fulfillment, 'active');
+  assert.deepEqual(slips().map(m => m.jid), [f.member]);
+  assert.equal(invoices().length, 2);
+  assert.deepEqual((await f.read('sewa'))[f.group], active);
+});
+
 test('expired recovery never re-adds days even if cleanup removes group row', async t => {
   const f = await setup(t);
   allowLeave(t);

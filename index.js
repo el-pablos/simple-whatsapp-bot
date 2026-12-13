@@ -32,6 +32,7 @@ const sewa = require('./src/lib/sewa');
 const { handleRentalInput } = require('./src/lib/rental-chat');
 const { handleReviewInput, recoverNotices, noteReceipts } = require('./src/lib/rental-review');
 const { recoverSewa, leaveExpired } = require('./src/lib/rental-fulfillment');
+const { recoverManualInvoices } = require('./src/lib/sewa-invoice');
 const rentalJadiBot = require('./src/lib/rental-jadibot');
 const { hasLinkedSession, pairingOptions, createPairingHandler } = require('./src/lib/pairing');
 const { createLimiter, createChatQueue } = require('./src/lib/concurrency');
@@ -575,6 +576,7 @@ async function startBot({ auth = useMultiFileAuthState, socket = makeWASocket, v
       await database.preload();
       await recoverNotices(sock).catch(() => console.warn('Rental: recovery notice belum berhasil.'));
       await recoverSewa(sock).catch(() => console.warn('Rental: recovery sewa belum berhasil.'));
+      await recoverManualInvoices(sock).catch(() => console.warn('Sewa: cek status invoice di penyimpanan.'));
       await rentalJadiBot.bind(sock, launchTenant).catch(() => console.warn('Rental: recovery JadiBot belum berhasil.'));
 
       performanceMonitor.start();

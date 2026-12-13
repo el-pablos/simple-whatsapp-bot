@@ -98,6 +98,37 @@ test('worker logout racing exit keeps the terminal reason and never schedules a 
   assert.equal(await f.supervisor.start(o.id), 'MANUAL_RETRY');
 });
 
+test('transient connection loss relaunches the saved session without re-pairing or resetting its term', async t => {
+  const f = await make(t), order = await f.paid();
+  await f.supervisor.start(order.id, { allowPairing: true });
+  const before = f.children[0];
+  for (const [type, fields] of [['ready', { phoneJid: buyer }], ['serving'], ['enabled']]) await f.emit(before, type, fields);
+  const active = await f.db.getOrder(order.id);
+  assert.equal(active.fulfillment, 'active');
+  assert.equal(active.expiresAt, now + 7 * day);
+  f.time(now + day);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await f.emit(before, 'closed', { reason: 'CONNECTION_LOST' });
+  await f.supervisor.idle();
+  assert.equal(before.connected, false);
+  assert.equal(f.children.length, 1);
+  assert.equal((await f.db.getOrder(order.id)).fulfillment, 'needs_retry');
+  t.mock.timers.tick(1000);
+  await f.supervisor.idle();
+  assert.equal(f.children.length, 2);
+  const after = f.children[1];
+  assert.equal(after.ctx.dir, before.ctx.dir);
+  assert.notEqual(after.ctx.generation, before.ctx.generation);
+  assert.equal(after.messages[0].allowPairing, false);
+  await f.emit(after, 'code', { code: 'TESTCODE' });
+  assert.deepEqual(f.events, [['active', order.id]]);
+  for (const [type, fields] of [['ready', { phoneJid: buyer }], ['serving'], ['enabled']]) await f.emit(after, type, fields);
+  const resumed = await f.db.getOrder(order.id);
+  assert.equal(resumed.fulfillment, 'active');
+  assert.equal(resumed.activatedAt, active.activatedAt);
+  assert.equal(resumed.expiresAt, active.expiresAt);
+});
+
 test('logout/relink retains expiry; revocation and expiry stop their worker without reconnect', async t => {
   const f = await make(t), a = await f.paid(), b = await f.paid(second, 'TEST-TRX-002');
   await f.supervisor.start(a.id, { allowPairing: true });

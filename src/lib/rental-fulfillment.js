@@ -4,6 +4,7 @@ const { relay } = require('./rental-review');
 const { renderSlip } = require('./rental-copy');
 const { sameBuyer, ORDER_ID } = require('./rental-orders');
 const { privateJid, getBotJids } = require('./permissions');
+const { notifyInvoice } = require('./sewa-invoice');
 
 const canActivate = o => o?.payment === 'verified' && o.fulfillment === 'needs_retry' && o.activatedAt === undefined;
 async function sendSlip(sock, order) {
@@ -14,20 +15,26 @@ async function fulfillSewa(sock, input, { recovery = false } = {}) {
   const db = store(sock);
   let o = await db.getOrder(input.id);
   if (o?.kind !== 'sewa' || o.payment !== 'verified') return o;
-  if (canActivate(o)) {
-    const receipt = await sewa.activationReceipt(o.groupJid, o.id) || (!recovery && await sewa.activateOrder(o.groupJid, {
-      orderId: o.id, days: o.days,
-      eligible: async () => canActivate(await db.getOrder(o.id)) && Boolean(await groupInfo(sock, o.groupJid, o.buyerIds))
-    }));
-    if (receipt && (receipt.expiresAt <= Date.now() || await groupInfo(sock, o.groupJid, o.buyerIds))) {
-      o = await db.markActive({ id: o.id, activationKey: o.id, ...receipt });
-    } else o = await db.getOrder(o.id);
+  const { id, groupJid } = o;
+  try {
+    if (canActivate(o)) {
+      const receipt = await sewa.activationReceipt(groupJid, id) || (!recovery && await sewa.activateOrder(groupJid, {
+        orderId: id, days: o.days, invoice: true,
+        eligible: async () => canActivate(await db.getOrder(id)) && Boolean(await groupInfo(sock, groupJid, o.buyerIds))
+      }));
+      if (receipt && (receipt.expiresAt <= Date.now() || await groupInfo(sock, groupJid, o.buyerIds))) {
+        o = await db.markActive({ id, activationKey: id, ...receipt });
+      } else o = await db.getOrder(id);
+    }
+    if (o?.fulfillment === 'active') {
+      if (o.expiresAt <= Date.now()) return db.markActive({ id, activationKey: id, activatedAt: o.activatedAt, expiresAt: o.expiresAt });
+      if (o.slip?.status === 'queued' && await groupInfo(sock, groupJid, o.buyerIds)) await sendSlip(sock, o);
+    }
+    return o;
+  } finally {
+    // Buyer membership still gates their slip, not the invoice for an already committed group term.
+    if (o?.fulfillment === 'active' || canActivate(o)) await notifyInvoice(sock, groupJid, id).catch(() => {});
   }
-  if (o?.fulfillment === 'active') {
-    if (o.expiresAt <= Date.now()) return db.markActive({ id: o.id, activationKey: o.id, activatedAt: o.activatedAt, expiresAt: o.expiresAt });
-    if (o.slip?.status === 'queued' && await groupInfo(sock, o.groupJid, o.buyerIds)) await sendSlip(sock, o);
-  }
-  return o;
 }
 async function recoverSewa(sock) {
   const db = store(sock);
